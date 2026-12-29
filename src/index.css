@@ -1,0 +1,87 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --brand-primary: #d97706;
+  --brand-primary-rgb: 217 119 6;
+  --brand-contrast: #ffffff;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+/* Dynamic brand color helpers */
+.bg-brand {
+  background-color: var(--brand-primary);
+  color: var(--brand-contrast);
+}
+
+.bg-brand-soft {
+  background-color: rgb(var(--brand-primary-rgb) / 0.12);
+}
+
+.dark .bg-brand-soft {
+  background-color: rgb(var(--brand-primary-rgb) / 0.2);
+}
+
+.text-brand {
+  color: var(--brand-primary);
+}
+
+.border-brand {
+  border-color: var(--brand-primary);
+}
+
+.border-brand-soft {
+  border-color: rgb(var(--brand-primary-rgb) / 0.28);
+}
+
+.shadow-brand {
+  box-shadow: 0 10px 25px -5px rgb(var(--brand-primary-rgb) / 0.38),
+              0 4px 10px -4px rgb(var(--brand-primary-rgb) / 0.25);
+}
+
+/* Hide scrollbar for category pills */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Print optimization for QR Poster (&qr=1) */
+@media print {
+  @page {
+    size: portrait;
+    margin: 10mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
+  }
+
+  .no-print {
+    display: none !important;
+  }
+
+  .print-poster-sheet {
+    box-shadow: none !important;
+    border: 2px solid rgb(var(--brand-primary-rgb) / 0.35) !important;
+    margin: 0 auto !important;
+    max-width: 100% !important;
+    break-inside: avoid;
+  }
+}

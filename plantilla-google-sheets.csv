@@ -1,0 +1,9 @@
+categoria,nombre,descripcion,precio,imagen_url,disponible,destacado
+Cafés Especiales,Latte Artesanal Vainilla,"Espresso doble de origen Huila con leche cremosa vaporizada y extracto natural de vainilla.",11500,https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?auto=format&fit=crop&w=600&q=80,SI,SI
+Cafés Especiales,Cold Brew Naranja & Panela,"Infusión en frío por 18 horas con notas cítricas, hielo cristalino y toque de panela orgánica.",13000,https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80,SI,NO
+Brunch & Salados,Tostada de Aguacate & Huevo Poché,"Pan masa madre tostado, aguacate Hass cremoso, huevo poché, tomates cherry confitados y semillas.",24500,https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80,SI,SI
+Brunch & Salados,Sándwich Pastrami & Queso Paipa,"Pastrami ahumado artesanal, queso Paipa fundido, cebolla caramelizada y mostaza antigua en ciabatta.",28900,https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=600&q=80,SI,NO
+Repostería,Croissant de Almendras,"Hojaldre francés 100% mantequilla relleno de crema frangipane y láminas tostadas de almendra.",12500,https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=600&q=80,SI,SI
+Repostería,Cheesecake de Maracuyá,"Base crocante de galleta con crema suave de queso y reducción artesanal de maracuyá fresco.",15500,,SI,NO
+Repostería,Roll de Canela Glaseado,"Masa suave horneada al momento con canela Ceilán, nueces pecanas y frosting de queso crema.",11900,https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=600&q=80,NO,NO
+Bebidas Frías,Matcha Ceremonial Helado,"Té verde matcha japonés grado ceremonial batido al momento con leche de almendras o deslactosada.",14900,https://images.unsplash.com/photo-1515823662972-da6a2e4d3002?auto=format&fit=crop&w=600&q=80,SI,NO
