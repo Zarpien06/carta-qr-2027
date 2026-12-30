@@ -1,145 +1,102 @@
 import {
-  DEFAULT_ADMIN_PIN,
-  DEFAULT_CLIENTE_SLUG,
-  SEED_CLIENTES,
+  generateSaltHex,
+  getServerSecret,
+  getSessionFromRequest,
+  hashPinWithSalt,
+  jsonResponse,
+  logAudit,
+  sanitizeClientConfig,
   sanitizeSlug,
-  stripAdminSecrets,
-} from '../../src/data/seedClientes.js';
-
-const CORS_HEADERS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Methods': 'GET, POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'Content-Type, Authorization',
-  'Cache-Control': 'no-store, max-age=0',
-};
-
-function jsonResponse(payload, status = 200) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      'Content-Type': 'application/json; charset=utf-8',
-      ...CORS_HEADERS,
-    },
-  });
-}
-
-function sanitizeProducto(rawProd, slug, index) {
-  const nombre = String(rawProd?.nombre || '').trim();
-  if (!nombre) return null;
-
-  const categoria = String(rawProd?.categoria || '').trim() || 'Menú General';
-  const descripcion = String(rawProd?.descripcion || '').trim();
-  const rawPrecio = Number(rawProd?.precio);
-  const precio = Number.isFinite(rawPrecio) ? Math.max(0, Math.round(rawPrecio)) : 0;
-  const imagen_url = String(rawProd?.imagen_url || '').trim();
-
-  const parseBool = (val, fallback) => {
-    if (typeof val === 'boolean') return val;
-    const s = String(val ?? '').trim().toUpperCase();
-    if (['SI', 'SÍ', 'TRUE', '1'].includes(s)) return true;
-    if (['NO', 'FALSE', '0'].includes(s)) return false;
-    return fallback;
-  };
-
-  const disponible = parseBool(rawProd?.disponible, true);
-  const destacado = parseBool(rawProd?.destacado, false);
-
-  const fallbackId = `${slug}--item-${index + 1}-${Date.now().toString(36)}`;
-  const id = String(rawProd?.id || fallbackId).trim();
-
-  return {
-    id,
-    categoria,
-    nombre,
-    descripcion,
-    precio,
-    imagen_url,
-    disponible,
-    destacado,
-  };
-}
-
-function sanitizeClientePayload(rawData, existingRecord, slug) {
-  const base = existingRecord || SEED_CLIENTES[slug] || SEED_CLIENTES[DEFAULT_CLIENTE_SLUG];
-
-  const rawProductos = Array.isArray(rawData?.productos)
-    ? rawData.productos
-    : base?.productos || [];
-
-  const productos = rawProductos
-    .map((item, idx) => sanitizeProducto(item, slug, idx))
-    .filter(Boolean);
-
-  const rawHex = String(rawData?.colorPrimario || base?.colorPrimario || '#D97706').trim();
-  const colorPrimario = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rawHex)
-    ? rawHex.toUpperCase()
-    : '#D97706';
-
-  return {
-    slug,
-    pinAdmin: String(existingRecord?.pinAdmin || base?.pinAdmin || DEFAULT_ADMIN_PIN),
-    nombre: String(rawData?.nombre ?? base?.nombre ?? 'Mi Negocio').trim() || 'Mi Negocio',
-    subtitulo: String(rawData?.subtitulo ?? base?.subtitulo ?? '').trim(),
-    whatsapp: String(rawData?.whatsapp ?? base?.whatsapp ?? '573001234567').replace(/[^\d]/g, ''),
-    ciudad: String(rawData?.ciudad ?? base?.ciudad ?? 'Colombia').trim(),
-    horario: String(rawData?.horario ?? base?.horario ?? '').trim(),
-    abierto: rawData?.abierto !== undefined ? Boolean(rawData.abierto) : Boolean(base?.abierto ?? true),
-    moneda: String(rawData?.moneda || base?.moneda || 'COP').trim().toUpperCase(),
-    colorPrimario,
-    logoEmoji: String(rawData?.logoEmoji ?? base?.logoEmoji ?? '🍽️').trim() || '🍽️',
-    logoUrl: String(rawData?.logoUrl ?? base?.logoUrl ?? '').trim(),
-    productos,
-    updatedAt: new Date().toISOString(),
-  };
-}
-
-export async function onRequestOptions() {
-  return new Response(null, {
-    status: 204,
-    headers: CORS_HEADERS,
-  });
-}
+} from './_auth.js';
+import { SEED_CLIENTES } from '../../src/data/seedClientes.js';
 
 /**
  * GET /api/menu?c=<slug>
- * Lee `client:<slug>` desde MENUS_KV. Si no existe o no hay KV disponible,
- * responde con el catálogo de respaldo desde `src/data/seedClientes.js`.
+ * Lee desde Cloudflare D1 (`clients`). Nunca expone `pin_hash` ni `pin_salt`.
+ * Si `activo === 0`, devuelve `{ ok: true, suspended: true, nombre }` al público.
  */
 export async function onRequestGet(context) {
   try {
     const url = new URL(context.request.url);
-    const requestedSlug = sanitizeSlug(url.searchParams.get('c'));
-    const kv = context.env?.MENUS_KV;
+    const slug = sanitizeSlug(url.searchParams.get('c') || 'demo-burger');
+    const includeAdminDraft = url.searchParams.get('admin') === '1';
+    const db = context.env?.DB;
 
-    if (kv && typeof kv.get === 'function') {
-      const kvRecord = await kv.get(`client:${requestedSlug}`, 'json');
-      if (kvRecord && typeof kvRecord === 'object') {
+    const session = await getSessionFromRequest(context.request, context.env);
+    const canEdit = Boolean(
+      session &&
+        (session.role === 'master' || (session.role === 'admin' && session.sub === slug))
+    );
+
+    if (db) {
+      const row = await db
+        .prepare(
+          'SELECT slug, nombre, activo, version, config_json, updated_at FROM clients WHERE slug = ?1'
+        )
+        .bind(slug)
+        .first();
+
+      if (!row) {
+        return jsonResponse(
+          { ok: false, notFound: true, slug, error: 'Este catálogo no existe.' },
+          404
+        );
+      }
+
+      const isActive = Number(row.activo) === 1;
+
+      if (!isActive && !(canEdit && includeAdminDraft)) {
         return jsonResponse({
           ok: true,
-          slug: requestedSlug,
-          source: 'kv',
-          data: stripAdminSecrets(kvRecord),
+          suspended: true,
+          slug: row.slug,
+          nombre: row.nombre,
+          version: Number(row.version) || 1,
+          updated_at: row.updated_at,
+          canEdit,
         });
       }
+
+      let parsedConfig = {};
+      try {
+        parsedConfig = JSON.parse(row.config_json);
+      } catch {
+        parsedConfig = { slug: row.slug, nombre: row.nombre, productos: [] };
+      }
+
+      return jsonResponse({
+        ok: true,
+        suspended: !isActive,
+        slug: row.slug,
+        nombre: row.nombre,
+        activo: isActive ? 1 : 0,
+        version: Number(row.version) || 1,
+        updated_at: row.updated_at,
+        canEdit,
+        data: parsedConfig,
+      });
     }
 
-    // Respaldo automático desde seedClientes.js
-    const resolvedSlug = SEED_CLIENTES[requestedSlug] ? requestedSlug : DEFAULT_CLIENTE_SLUG;
-    const seedRecord = SEED_CLIENTES[resolvedSlug];
+    // Fallback únicamente para desarrollo local sin D1 activo
+    const seed = SEED_CLIENTES[slug];
+    if (!seed) {
+      return jsonResponse({ ok: false, notFound: true, error: 'No encontrado.' }, 404);
+    }
 
     return jsonResponse({
       ok: true,
-      slug: resolvedSlug,
-      source: 'seed',
-      data: stripAdminSecrets(seedRecord),
+      suspended: false,
+      slug,
+      nombre: seed.nombre,
+      activo: 1,
+      version: 1,
+      updated_at: seed.updatedAt || new Date().toISOString(),
+      canEdit,
+      data: seed,
     });
-  } catch (error) {
+  } catch (err) {
     return jsonResponse(
-      {
-        ok: false,
-        error: 'Error interno al consultar el menú.',
-        details: error?.message || 'Unknown error',
-      },
+      { ok: false, error: 'Error al consultar el catálogo.', details: err?.message },
       500
     );
   }
@@ -147,94 +104,160 @@ export async function onRequestGet(context) {
 
 /**
  * POST /api/menu?c=<slug>
- * Recibe `{ pin, data }` (o `{ pin, verifyOnly: true }`), valida `pin` contra `pinAdmin`
- * (por defecto "2027") y persiste el JSON actualizado en `MENUS_KV`.
+ * Requiere cookie HttpOnly válida para ese `slug` o sesión `master`.
+ * Aplica control de versiones optimista (`expectedVersion`), incrementa `version`,
+ * permite cambiar PIN (>= 6 dígitos) y escribe en `audit_logs`.
  */
 export async function onRequestPost(context) {
   try {
+    const db = context.env?.DB;
+    if (!db) {
+      return jsonResponse({ ok: false, error: 'Base de datos D1 no disponible.' }, 503);
+    }
+
     const url = new URL(context.request.url);
     const slug = sanitizeSlug(url.searchParams.get('c'));
-    const kv = context.env?.MENUS_KV;
+    if (!slug) {
+      return jsonResponse({ ok: false, error: 'Parámetro `c` requerido.' }, 400);
+    }
+
+    const session = await getSessionFromRequest(context.request, context.env);
+    const authorized = Boolean(
+      session &&
+        (session.role === 'master' || (session.role === 'admin' && session.sub === slug))
+    );
+
+    if (!authorized) {
+      return jsonResponse(
+        { ok: false, error: 'Tu sesión expiró o no tienes permiso. Inicia sesión nuevamente.' },
+        401
+      );
+    }
 
     let body;
     try {
       body = await context.request.json();
     } catch {
+      return jsonResponse({ ok: false, error: 'Cuerpo JSON inválido.' }, 400);
+    }
+
+    const expectedVersion = Number(body?.expectedVersion);
+    if (!Number.isInteger(expectedVersion) || expectedVersion < 1) {
       return jsonResponse(
-        { ok: false, error: 'El cuerpo de la petición debe ser JSON válido.' },
+        { ok: false, error: 'Se requiere `expectedVersion` entero para publicar cambios.' },
         400
       );
     }
 
-    const providedPin = String(body?.pin ?? '').trim();
+    const currentRow = await db
+      .prepare(
+        'SELECT slug, nombre, activo, version, pin_hash, pin_salt, config_json FROM clients WHERE slug = ?1'
+      )
+      .bind(slug)
+      .first();
 
-    let existingRecord = null;
-    if (kv && typeof kv.get === 'function') {
-      existingRecord = await kv.get(`client:${slug}`, 'json');
+    if (!currentRow) {
+      return jsonResponse({ ok: false, error: 'Cliente no encontrado en D1.' }, 404);
     }
 
-    const seedFallback = SEED_CLIENTES[slug] || null;
-    const expectedPin = String(
-      existingRecord?.pinAdmin || seedFallback?.pinAdmin || DEFAULT_ADMIN_PIN
-    ).trim();
-
-    if (!providedPin || providedPin !== expectedPin) {
+    const currentVersion = Number(currentRow.version) || 1;
+    if (expectedVersion !== currentVersion) {
       return jsonResponse(
         {
           ok: false,
-          error: 'PIN incorrecto. Verifica el código de 4 dígitos del negocio.',
+          conflict: true,
+          currentVersion,
+          error: `Conflicto de versión: el menú ya va en la versión ${currentVersion}. Recarga antes de publicar para no sobrescribir cambios.`,
         },
-        401
+        409
       );
     }
 
-    // Modo verificación rápida al desbloquear el panel admin
-    if (body?.verifyOnly) {
-      const currentData =
-        existingRecord || seedFallback || SEED_CLIENTES[DEFAULT_CLIENTE_SLUG];
-      return jsonResponse({
-        ok: true,
-        verified: true,
+    let existingConfig = {};
+    try {
+      existingConfig = JSON.parse(currentRow.config_json);
+    } catch {
+      existingConfig = {};
+    }
+
+    const cleanConfig = sanitizeClientConfig(body?.data, slug, existingConfig);
+
+    let nextPinHash = currentRow.pin_hash;
+    let nextPinSalt = currentRow.pin_salt;
+    let changedPin = false;
+
+    if (body?.newPin !== undefined && String(body.newPin).trim() !== '') {
+      const cleanNewPin = String(body.newPin).trim();
+      if (!/^\d{6,12}$/.test(cleanNewPin)) {
+        return jsonResponse(
+          { ok: false, error: 'El nuevo PIN debe ser numérico y tener al menos 6 dígitos.' },
+          400
+        );
+      }
+      nextPinSalt = generateSaltHex();
+      nextPinHash = await hashPinWithSalt(
+        cleanNewPin,
+        nextPinSalt,
+        getServerSecret(context.env)
+      );
+      changedPin = true;
+    }
+
+    const nowIso = new Date().toISOString();
+    const nextVersion = currentVersion + 1;
+
+    const updateRes = await db
+      .prepare(
+        `UPDATE clients
+         SET nombre = ?1,
+             version = version + 1,
+             pin_hash = ?2,
+             pin_salt = ?3,
+             config_json = ?4,
+             updated_at = ?5
+         WHERE slug = ?6 AND version = ?7`
+      )
+      .bind(
+        cleanConfig.nombre,
+        nextPinHash,
+        nextPinSalt,
+        JSON.stringify(cleanConfig),
+        nowIso,
         slug,
-        source: existingRecord ? 'kv' : 'seed',
-        data: stripAdminSecrets(currentData),
-      });
-    }
+        currentVersion
+      )
+      .run();
 
-    if (!body?.data || typeof body.data !== 'object') {
-      return jsonResponse(
-        { ok: false, error: 'Falta el objeto `data` con los datos del negocio y productos.' },
-        400
-      );
-    }
-
-    const updatedRecord = sanitizeClientePayload(body.data, existingRecord || seedFallback, slug);
-
-    if (!kv || typeof kv.put !== 'function') {
+    const changes = updateRes?.meta?.changes ?? 1;
+    if (changes === 0) {
       return jsonResponse(
         {
           ok: false,
-          error: 'El binding MENUS_KV no está configurado en este entorno.',
+          conflict: true,
+          error: 'Otro usuario publicó cambios simultáneamente. Recarga el panel.',
         },
-        503
+        409
       );
     }
 
-    await kv.put(`client:${slug}`, JSON.stringify(updatedRecord));
+    await logAudit(db, {
+      slug,
+      actor: session.role === 'master' ? 'master' : 'owner',
+      action: changedPin ? 'publish_menu_and_pin' : 'publish_menu',
+      details: `v${nextVersion} · ${cleanConfig.productos.length} productos`,
+    });
 
     return jsonResponse({
       ok: true,
       slug,
-      source: 'kv',
-      data: stripAdminSecrets(updatedRecord),
+      version: nextVersion,
+      updated_at: nowIso,
+      changedPin,
+      data: cleanConfig,
     });
-  } catch (error) {
+  } catch (err) {
     return jsonResponse(
-      {
-        ok: false,
-        error: 'No se pudieron guardar los cambios del menú.',
-        details: error?.message || 'Unknown error',
-      },
+      { ok: false, error: 'Error al publicar cambios en D1.', details: err?.message },
       500
     );
   }

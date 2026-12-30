@@ -1,349 +1,521 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
+  AlertTriangle,
   ArrowLeft,
-  Check,
   ChevronDown,
   ChevronUp,
+  Copy,
+  Download,
   Eye,
+  FileText,
   KeyRound,
   Loader2,
   Lock,
   LogOut,
-  Palette,
   Plus,
+  QrCode,
+  RefreshCw,
   Save,
   Sparkles,
-  Store,
   Trash2,
-  UtensilsCrossed,
 } from 'lucide-react';
-import { DEFAULT_ADMIN_PIN, SEED_CLIENTES } from '../data/seedClientes';
-import { applyBrandTheme, formatCOP } from '../utils/formatters';
+import { applyBrandColor, formatCOP, parseCleanCOP } from '../utils/colombia';
 
-const BRAND_SWATCHES = [
-  '#D97706', // Ámbar Café
-  '#E11D48', // Carmesí Burger
-  '#0F766E', // Teal Barber
-  '#2563EB', // Azul Real
-  '#7C3AED', // Violeta
-  '#16A34A', // Esmeralda
-];
+const COLOR_SWATCHES = ['#EA580C', '#9A3412', '#E11D48', '#0F766E', '#2563EB', '#16A34A'];
 
-function getSessionPinKey(slug) {
-  return `cartaqr_2027_admin_pin_${slug}`;
+function deepCloneConfig(cfg) {
+  return JSON.parse(
+    JSON.stringify({
+      nombre: cfg?.nombre || '',
+      subtitulo: cfg?.subtitulo || '',
+      whatsapp: cfg?.whatsapp || '',
+      ciudad: cfg?.ciudad || '',
+      direccionFisica: cfg?.direccionFisica || '',
+      horarioTexto: cfg?.horarioTexto || '',
+      horaApertura: cfg?.horaApertura || '',
+      horaCierre: cfg?.horaCierre || '',
+      pausarPedidosHoy: Boolean(cfg?.pausarPedidosHoy),
+      mensajePausa:
+        cfg?.mensajePausa ||
+        'En este momento tenemos alta demanda. Reanudamos pedidos en breve.',
+      layout: cfg?.layout || 'tarjetas',
+      estilo: cfg?.estilo || 'claro',
+      colorPrimario: cfg?.colorPrimario || '#EA580C',
+      logoEmoji: cfg?.logoEmoji || '🍽️',
+      logoUrl: cfg?.logoUrl || '',
+      bannerUrl: cfg?.bannerUrl || '',
+      modoOperacion: cfg?.modoOperacion || 'whatsapp',
+      pagos: {
+        aceptaEfectivo: cfg?.pagos?.aceptaEfectivo !== false,
+        aceptaTransferencia: cfg?.pagos?.aceptaTransferencia !== false,
+        llaveBreB: cfg?.pagos?.llaveBreB || '',
+        etiquetaLlave: cfg?.pagos?.etiquetaLlave || 'Llave Bre-B / Nequi / Daviplata',
+        titularCuenta: cfg?.pagos?.titularCuenta || '',
+      },
+      zonasDomicilio: Array.isArray(cfg?.zonasDomicilio) ? cfg.zonasDomicilio : [],
+      productos: Array.isArray(cfg?.productos) ? cfg.productos : [],
+    })
+  );
 }
 
 export function AdminOwnerPanel({
   cliente,
   slug,
-  onSaveSuccess,
-  onBackToMenu,
+  version,
+  canEdit,
+  onReloadCatalog,
+  onPublished,
+  onNavigate,
 }) {
+  const [isAuthenticated, setIsAuthenticated] = useState(Boolean(canEdit));
   const [pinInput, setPinInput] = useState('');
-  const [unlockedPin, setUnlockedPin] = useState(() => {
-    if (typeof window === 'undefined') return '';
-    try {
-      return window.sessionStorage.getItem(getSessionPinKey(slug)) || '';
-    } catch {
-      return '';
-    }
-  });
   const [authError, setAuthError] = useState('');
-  const [isVerifying, setIsVerifying] = useState(false);
+  const [isLoggingIn, setIsLoggingIn] = useState(false);
 
-  const [activeTab, setActiveTab] = useState('productos'); // 'productos' | 'negocio'
-  const [formState, setFormState] = useState(() => cloneClientForForm(cliente));
-  const [expandedIds, setExpandedIds] = useState({});
-  const [filterText, setFilterText] = useState('');
+  const [tab, setTab] = useState('productos'); // 'productos' | 'operacion' | 'apariencia' | 'herramientas'
+  const [draft, setDraft] = useState(() => deepCloneConfig(cliente));
   const [isDirty, setIsDirty] = useState(false);
-  const [isSaving, setIsSaving] = useState(false);
-  const [saveMessage, setSaveMessage] = useState(null); // { type: 'success' | 'error', text }
+  const [newPin, setNewPin] = useState('');
+  const [expandedProdId, setExpandedProdId] = useState(null);
+  const [searchFilter, setSearchFilter] = useState('');
 
-  // Sincronizar datos iniciales cuando llega la respuesta fresca de KV y no hay edición en curso
+  const [isPublishing, setIsPublishing] = useState(false);
+  const [statusBanner, setStatusBanner] = useState(null); // { type: 'success'|'error'|'conflict', text }
+
+  useEffect(() => {
+    setIsAuthenticated(Boolean(canEdit));
+  }, [canEdit]);
+
   useEffect(() => {
     if (!isDirty && cliente) {
-      setFormState(cloneClientForForm(cliente));
+      setDraft(deepCloneConfig(cliente));
     }
   }, [cliente, isDirty]);
 
-  // Previsualizar color de marca en vivo mientras el dueño edita
   useEffect(() => {
-    if (unlockedPin && formState.colorPrimario) {
-      applyBrandTheme(formState.colorPrimario);
+    if (isAuthenticated && draft.colorPrimario) {
+      applyBrandColor(draft.colorPrimario);
     }
-  }, [unlockedPin, formState.colorPrimario]);
+  }, [isAuthenticated, draft.colorPrimario]);
 
-  const handleVerifyPin = async (e) => {
+  const handleLogin = async (e) => {
     e.preventDefault();
     const cleanPin = pinInput.trim();
-    if (cleanPin.length < 4) {
-      setAuthError('Ingresa el PIN de 4 dígitos del negocio.');
+    if (cleanPin.length < 6) {
+      setAuthError('Ingresa tu PIN numérico de 6 dígitos.');
       return;
     }
 
-    setIsVerifying(true);
+    setIsLoggingIn(true);
     setAuthError('');
 
     try {
-      const response = await fetch(`/api/menu?c=${encodeURIComponent(slug)}`, {
+      const res = await fetch('/api/auth/login', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ pin: cleanPin, verifyOnly: true }),
+        body: JSON.stringify({ slug, pin: cleanPin }),
       });
 
-      const contentType = response.headers.get('content-type') || '';
-
-      if (contentType.includes('application/json')) {
-        const result = await response.json();
-        if (response.status === 401 || !result.ok) {
-          setAuthError(result.error || 'PIN incorrecto. Verifica e intenta de nuevo.');
-          setIsVerifying(false);
-          return;
-        }
-
-        if (result.data) {
-          setFormState(cloneClientForForm(result.data));
-          onSaveSuccess(result.data);
-        }
-      } else {
-        // Fallback únicamente cuando se ejecuta `vite` puro sin Pages Functions
-        const expectedFallback = SEED_CLIENTES[slug]?.pinAdmin || DEFAULT_ADMIN_PIN;
-        if (cleanPin !== expectedFallback) {
-          setAuthError('PIN incorrecto.');
-          setIsVerifying(false);
-          return;
-        }
-      }
-
-      setUnlockedPin(cleanPin);
-      try {
-        window.sessionStorage.setItem(getSessionPinKey(slug), cleanPin);
-      } catch {
-        // Ignorar errores de sessionStorage
-      }
-    } catch {
-      setAuthError('Error de red al verificar el PIN. Intenta nuevamente.');
-    } finally {
-      setIsVerifying(false);
-    }
-  };
-
-  const handleLockSession = () => {
-    setUnlockedPin('');
-    setPinInput('');
-    try {
-      window.sessionStorage.removeItem(getSessionPinKey(slug));
-    } catch {
-      // Ignorar
-    }
-  };
-
-  const updateBusinessField = (field, value) => {
-    setFormState((prev) => ({ ...prev, [field]: value }));
-    setIsDirty(true);
-    setSaveMessage(null);
-  };
-
-  const updateProductField = (productId, field, value) => {
-    setFormState((prev) => ({
-      ...prev,
-      productos: prev.productos.map((prod) =>
-        prod.id === productId ? { ...prod, [field]: value } : prod
-      ),
-    }));
-    setIsDirty(true);
-    setSaveMessage(null);
-  };
-
-  const adjustProductPrice = (productId, delta) => {
-    setFormState((prev) => ({
-      ...prev,
-      productos: prev.productos.map((prod) => {
-        if (prod.id !== productId) return prod;
-        const nextPrice = Math.max(0, (Number(prod.precio) || 0) + delta);
-        return { ...prod, precio: nextPrice };
-      }),
-    }));
-    setIsDirty(true);
-    setSaveMessage(null);
-  };
-
-  const handleAddNewProduct = () => {
-    const newId = `${slug}--nuevo-${Date.now().toString(36)}`;
-    const defaultCategory =
-      formState.productos[0]?.categoria || 'Especiales 2027';
-
-    const newProduct = {
-      id: newId,
-      categoria: defaultCategory,
-      nombre: 'Nuevo Producto',
-      descripcion: '',
-      precio: 15000,
-      imagen_url: '',
-      disponible: true,
-      destacado: false,
-    };
-
-    setFormState((prev) => ({
-      ...prev,
-      productos: [newProduct, ...prev.productos],
-    }));
-    setExpandedIds((prev) => ({ ...prev, [newId]: true }));
-    setFilterText('');
-    setIsDirty(true);
-    setSaveMessage(null);
-  };
-
-  const handleDeleteProduct = (productId) => {
-    setFormState((prev) => ({
-      ...prev,
-      productos: prev.productos.filter((p) => p.id !== productId),
-    }));
-    setIsDirty(true);
-    setSaveMessage(null);
-  };
-
-  const toggleExpandProduct = (productId) => {
-    setExpandedIds((prev) => ({ ...prev, [productId]: !prev[productId] }));
-  };
-
-  const handleSaveChanges = async () => {
-    if (!unlockedPin) return;
-
-    setIsSaving(true);
-    setSaveMessage(null);
-
-    try {
-      const response = await fetch(`/api/menu?c=${encodeURIComponent(slug)}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({
-          pin: unlockedPin,
-          data: formState,
-        }),
-      });
-
-      const contentType = response.headers.get('content-type') || '';
-      if (!contentType.includes('application/json')) {
-        throw new Error(
-          'El endpoint /api/menu requiere Cloudflare Pages Functions (wrangler pages dev o producción).'
-        );
-      }
-
-      const result = await response.json();
-
-      if (response.status === 401) {
-        handleLockSession();
-        setAuthError('Tu sesión expiró o el PIN cambió. Ingresa el PIN nuevamente.');
+      const data = await res.json();
+      if (!res.ok || !data?.ok) {
+        setAuthError(data?.error || 'PIN inválido.');
         return;
       }
 
-      if (!response.ok || !result.ok) {
-        throw new Error(result.error || 'No fue posible guardar en Cloudflare KV.');
-      }
-
-      setFormState(cloneClientForForm(result.data));
-      onSaveSuccess(result.data);
-      setIsDirty(false);
-      setSaveMessage({
-        type: 'success',
-        text: '¡Cambios guardados en Cloudflare KV y publicados al instante!',
-      });
-    } catch (err) {
-      setSaveMessage({
-        type: 'error',
-        text: err?.message || 'Error de conexión al guardar cambios.',
-      });
+      setPinInput(''); // Jamás guardar PIN en memoria persistente ni localStorage
+      setIsAuthenticated(true);
+      await onReloadCatalog();
+    } catch {
+      setAuthError('No se pudo conectar con el servidor. Verifica tu conexión.');
     } finally {
-      setIsSaving(false);
+      setIsLoggingIn(false);
     }
   };
 
-  const visibleProducts = useMemo(() => {
-    const q = filterText.trim().toLowerCase();
-    if (!q) return formState.productos;
-    return formState.productos.filter(
-      (p) =>
-        p.nombre.toLowerCase().includes(q) ||
-        p.categoria.toLowerCase().includes(q)
-    );
-  }, [formState.productos, filterText]);
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        credentials: 'same-origin',
+      });
+    } catch {
+      // Ignorar
+    }
+    setIsAuthenticated(false);
+    setPinInput('');
+  };
 
-  // PANTALLA DE BLOQUEO POR PIN (4 DÍGITOS)
-  if (!unlockedPin) {
+  const markChanged = (updater) => {
+    setDraft((prev) => (typeof updater === 'function' ? updater(prev) : updater));
+    setIsDirty(true);
+    setStatusBanner(null);
+  };
+
+  const handleDiscardDraft = () => {
+    setDraft(deepCloneConfig(cliente));
+    setNewPin('');
+    setIsDirty(false);
+    setStatusBanner(null);
+  };
+
+  // --- Acciones sobre productos ---
+  const updateProd = (id, patch) => {
+    markChanged((prev) => ({
+      ...prev,
+      productos: prev.productos.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+  };
+
+  const addProduct = () => {
+    const id = `${slug}-p-${Date.now().toString(36)}`;
+    const defaultCat = draft.productos[0]?.categoria || 'Especiales';
+    const item = {
+      id,
+      categoria: defaultCat,
+      nombre: 'Nuevo producto',
+      descripcion: '',
+      precio: 18000,
+      imagen_url: '',
+      disponible: true,
+      destacado: false,
+      gruposOpciones: [],
+    };
+    markChanged((prev) => ({
+      ...prev,
+      productos: [item, ...prev.productos],
+    }));
+    setExpandedProdId(id);
+    setSearchFilter('');
+  };
+
+  const duplicateProduct = (prod) => {
+    const id = `${slug}-copia-${Date.now().toString(36)}`;
+    const copy = JSON.parse(JSON.stringify(prod));
+    copy.id = id;
+    copy.nombre = `${prod.nombre} (Copia)`;
+    markChanged((prev) => {
+      const idx = prev.productos.findIndex((p) => p.id === prod.id);
+      const list = [...prev.productos];
+      list.splice(idx + 1, 0, copy);
+      return { ...prev, productos: list };
+    });
+    setExpandedProdId(id);
+  };
+
+  const deleteProduct = (id) => {
+    markChanged((prev) => ({
+      ...prev,
+      productos: prev.productos.filter((p) => p.id !== id),
+    }));
+  };
+
+  // --- Acciones sobre grupos de opciones de un producto ---
+  const addOptionGroup = (prodId) => {
+    markChanged((prev) => ({
+      ...prev,
+      productos: prev.productos.map((p) => {
+        if (p.id !== prodId) return p;
+        const groups = Array.isArray(p.gruposOpciones) ? [...p.gruposOpciones] : [];
+        groups.push({
+          nombre: 'Elige una opción',
+          obligatorio: true,
+          min: 1,
+          max: 1,
+          opciones: [
+            { nombre: 'Opción 1', precio: 0 },
+            { nombre: 'Opción 2', precio: 3000 },
+          ],
+        });
+        return { ...p, gruposOpciones: groups };
+      }),
+    }));
+  };
+
+  const updateOptionGroup = (prodId, gIdx, patch) => {
+    markChanged((prev) => ({
+      ...prev,
+      productos: prev.productos.map((p) => {
+        if (p.id !== prodId) return p;
+        const groups = p.gruposOpciones.map((g, i) => (i === gIdx ? { ...g, ...patch } : g));
+        return { ...p, gruposOpciones: groups };
+      }),
+    }));
+  };
+
+  const removeOptionGroup = (prodId, gIdx) => {
+    markChanged((prev) => ({
+      ...prev,
+      productos: prev.productos.map((p) => {
+        if (p.id !== prodId) return p;
+        return {
+          ...p,
+          gruposOpciones: p.gruposOpciones.filter((_, i) => i !== gIdx),
+        };
+      }),
+    }));
+  };
+
+  const addOptionChoice = (prodId, gIdx) => {
+    markChanged((prev) => ({
+      ...prev,
+      productos: prev.productos.map((p) => {
+        if (p.id !== prodId) return p;
+        const groups = p.gruposOpciones.map((g, i) => {
+          if (i !== gIdx) return g;
+          return {
+            ...g,
+            opciones: [...(g.opciones || []), { nombre: 'Nueva opción', precio: 0 }],
+          };
+        });
+        return { ...p, gruposOpciones: groups };
+      }),
+    }));
+  };
+
+  const updateOptionChoice = (prodId, gIdx, oIdx, patch) => {
+    markChanged((prev) => ({
+      ...prev,
+      productos: prev.productos.map((p) => {
+        if (p.id !== prodId) return p;
+        const groups = p.gruposOpciones.map((g, i) => {
+          if (i !== gIdx) return g;
+          const opciones = g.opciones.map((o, j) => (j === oIdx ? { ...o, ...patch } : o));
+          return { ...g, opciones };
+        });
+        return { ...p, gruposOpciones: groups };
+      }),
+    }));
+  };
+
+  const removeOptionChoice = (prodId, gIdx, oIdx) => {
+    markChanged((prev) => ({
+      ...prev,
+      productos: prev.productos.map((p) => {
+        if (p.id !== prodId) return p;
+        const groups = p.gruposOpciones.map((g, i) => {
+          if (i !== gIdx) return g;
+          return { ...g, opciones: g.opciones.filter((_, j) => j !== oIdx) };
+        });
+        return { ...p, gruposOpciones: groups };
+      }),
+    }));
+  };
+
+  // --- Zonas de domicilio ---
+  const addDeliveryZone = () => {
+    markChanged((prev) => ({
+      ...prev,
+      zonasDomicilio: [
+        ...prev.zonasDomicilio,
+        {
+          id: `zona-${Date.now().toString(36)}`,
+          nombre: 'Nuevo barrio / zona',
+          precio: 5000,
+          pedidoMinimo: 20000,
+        },
+      ],
+    }));
+  };
+
+  const updateZone = (zId, patch) => {
+    markChanged((prev) => ({
+      ...prev,
+      zonasDomicilio: prev.zonasDomicilio.map((z) => (z.id === zId ? { ...z, ...patch } : z)),
+    }));
+  };
+
+  const removeZone = (zId) => {
+    markChanged((prev) => ({
+      ...prev,
+      zonasDomicilio: prev.zonasDomicilio.filter((z) => z.id !== zId),
+    }));
+  };
+
+  // --- Publicación en D1 con control optimista expectedVersion ---
+  const handlePublishChanges = async () => {
+    if (newPin.trim() !== '' && !/^\d{6,12}$/.test(newPin.trim())) {
+      setStatusBanner({
+        type: 'error',
+        text: 'El nuevo PIN debe ser numérico y tener mínimo 6 dígitos.',
+      });
+      return;
+    }
+
+    setIsPublishing(true);
+    setStatusBanner(null);
+
+    try {
+      const payloadBody = {
+        expectedVersion: version,
+        data: draft,
+      };
+      if (newPin.trim()) {
+        payloadBody.newPin = newPin.trim();
+      }
+
+      const res = await fetch(`/api/menu?c=${encodeURIComponent(slug)}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify(payloadBody),
+      });
+
+      const result = await res.json();
+
+      if (res.status === 401) {
+        setIsAuthenticated(false);
+        setAuthError('Tu sesión expiró. Ingresa nuevamente tu PIN.');
+        return;
+      }
+
+      if (res.status === 409 || result?.conflict) {
+        setStatusBanner({
+          type: 'conflict',
+          text:
+            result?.error ||
+            'Otro dispositivo publicó cambios recientemente. Recarga la versión actual para evitar sobrescribir.',
+        });
+        return;
+      }
+
+      if (!res.ok || !result?.ok) {
+        throw new Error(result?.error || 'Error al guardar en Cloudflare D1.');
+      }
+
+      onPublished({
+        data: result.data,
+        version: result.version,
+        updated_at: result.updated_at,
+      });
+      setDraft(deepCloneConfig(result.data));
+      setNewPin('');
+      setIsDirty(false);
+      setStatusBanner({
+        type: 'success',
+        text: `¡Publicado con éxito! Versión v${result.version} sincronizada en menú digital y carta física.`,
+      });
+    } catch (err) {
+      setStatusBanner({
+        type: 'error',
+        text: err?.message || 'Fallo de red al publicar.',
+      });
+    } finally {
+      setIsPublishing(false);
+    }
+  };
+
+  // --- Exportar respaldo JSON / CSV ---
+  const exportCatalogJson = () => {
+    const blob = new Blob([JSON.stringify(draft, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `respaldo-${slug}-v${version}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const exportCatalogCsv = () => {
+    const escapeCsv = (val) => `"${String(val ?? '').replace(/"/g, '""')}"`;
+    const header = ['categoria', 'nombre', 'descripcion', 'precio', 'disponible', 'destacado'];
+    const rows = draft.productos.map((p) =>
+      [
+        escapeCsv(p.categoria),
+        escapeCsv(p.nombre),
+        escapeCsv(p.descripcion),
+        p.precio,
+        p.disponible ? 'SI' : 'NO',
+        p.destacado ? 'SI' : 'NO',
+      ].join(',')
+    );
+    const csvContent = `\uFEFF${[header.join(','), ...rows].join('\n')}`;
+    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `catalogo-${slug}-2027.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const visibleProducts = useMemo(() => {
+    const q = searchFilter.trim().toLowerCase();
+    if (!q) return draft.productos;
+    return draft.productos.filter(
+      (p) =>
+        p.nombre.toLowerCase().includes(q) || p.categoria.toLowerCase().includes(q)
+    );
+  }, [draft.productos, searchFilter]);
+
+  // PANTALLA DE LOGIN CON PIN DE 6 DÍGITOS (COOKIE HTTPONLY)
+  if (!isAuthenticated) {
     return (
-      <div className="min-h-screen flex flex-col justify-center items-center px-4 py-10 bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-white">
-        <div className="w-full max-w-sm rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-6 sm:p-7 shadow-xl">
-          <div className="flex flex-col items-center text-center">
-            <div className="w-14 h-14 rounded-2xl bg-brand-soft border border-brand-soft flex items-center justify-center text-brand mb-3">
+      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-800 p-6 space-y-5">
+          <div className="text-center space-y-1.5">
+            <div className="w-14 h-14 mx-auto rounded-2xl bg-orange-500/15 text-orange-400 flex items-center justify-center">
               <Lock className="w-6 h-6" />
             </div>
-            <span className="text-[11px] font-extrabold uppercase tracking-widest text-brand">
-              Panel de Dueño · CartaQR 2027
-            </span>
-            <h1 className="mt-1 text-xl font-extrabold text-slate-900 dark:text-white">
-              {cliente.nombre}
-            </h1>
-            <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
-              Ingresa tu PIN de 4 dígitos para editar precios 2027, productos y disponibilidad en vivo.
+            <p className="text-xs font-extrabold uppercase tracking-wider text-orange-400">
+              Panel de Dueño · Sesión Segura
+            </p>
+            <h1 className="text-xl font-extrabold">{cliente?.nombre || slug}</h1>
+            <p className="text-sm text-slate-400">
+              Ingresa tu PIN de 6 dígitos para editar precios, productos y carta física.
             </p>
           </div>
 
-          <form onSubmit={handleVerifyPin} className="mt-6 space-y-4">
+          <form onSubmit={handleLogin} className="space-y-4">
             <div>
-              <label
-                htmlFor="admin-pin-input"
-                className="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5 text-center"
-              >
-                PIN de Administrador
+              <label htmlFor="pin-6" className="block text-xs font-bold uppercase text-slate-300 mb-1.5 text-center">
+                PIN de 6 dígitos
               </label>
               <div className="relative">
-                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+                <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-slate-400" />
                 <input
-                  id="admin-pin-input"
+                  id="pin-6"
                   type="password"
                   inputMode="numeric"
-                  autoComplete="one-time-code"
-                  maxLength={6}
+                  autoComplete="current-password"
+                  maxLength={12}
                   autoFocus
                   value={pinInput}
                   onChange={(e) => {
                     setPinInput(e.target.value.replace(/[^\d]/g, ''));
                     if (authError) setAuthError('');
                   }}
-                  placeholder="••••"
-                  className="w-full pl-10 pr-10 py-3 rounded-2xl text-center text-2xl font-extrabold tracking-[0.45em] bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white border border-slate-200 dark:border-slate-700 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/40 focus:border-[var(--brand-primary)] transition"
+                  placeholder="••••••"
+                  className="tap-target w-full pl-11 pr-4 py-3 rounded-xl text-center text-2xl font-extrabold tracking-[0.35em] bg-slate-950 border border-slate-700 focus:outline-none focus:border-orange-500"
                 />
               </div>
               {authError && (
-                <p className="mt-2 text-xs font-semibold text-center text-rose-600 dark:text-rose-400">
-                  {authError}
-                </p>
+                <p className="mt-2 text-xs font-bold text-rose-400 text-center">{authError}</p>
               )}
             </div>
 
             <button
               type="submit"
-              disabled={isVerifying}
-              className="w-full flex items-center justify-center gap-2 py-3.5 px-4 rounded-2xl text-sm font-extrabold bg-brand shadow-brand hover:opacity-95 disabled:opacity-60 transition cursor-pointer"
+              disabled={isLoggingIn}
+              className="tap-target w-full py-3.5 rounded-xl text-base font-extrabold bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer"
             >
-              {isVerifying ? (
+              {isLoggingIn ? (
                 <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Verificando PIN...</span>
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <span>Verificando...</span>
                 </>
               ) : (
-                <span>Ingresar al Panel</span>
+                <span>Entrar al Panel</span>
               )}
             </button>
           </form>
 
           <button
             type="button"
-            onClick={onBackToMenu}
-            className="mt-4 w-full inline-flex items-center justify-center gap-1.5 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white transition cursor-pointer"
+            onClick={() => onNavigate(`/${slug}`)}
+            className="tap-target w-full inline-flex items-center justify-center gap-2 text-sm font-bold text-slate-400 hover:text-white cursor-pointer"
           >
-            <ArrowLeft className="w-3.5 h-3.5" />
+            <ArrowLeft className="w-4 h-4" />
             <span>Volver al menú público</span>
           </button>
         </div>
@@ -351,305 +523,415 @@ export function AdminOwnerPanel({
     );
   }
 
-  // PANEL DE ADMINISTRACIÓN EN TIEMPO REAL
+  // PANEL DE DUEÑO CON BORRADOR LOCAL
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-28">
-      {/* Cabecera fija del administrador */}
-      <header className="sticky top-0 z-30 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-b border-slate-200/80 dark:border-slate-800 px-4 py-3">
-        <div className="max-w-3xl mx-auto flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
-            <button
-              type="button"
-              onClick={onBackToMenu}
-              className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
-              title="Ver menú público"
-            >
-              <ArrowLeft className="w-4 h-4" />
-            </button>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="text-lg">{formState.logoEmoji || '🍽️'}</span>
-                <h1 className="text-sm sm:text-base font-extrabold truncate">
-                  Admin · {formState.nombre}
+    <div className="min-h-screen bg-slate-100 text-slate-950 pb-28">
+      {/* Cabecera */}
+      <header className="sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 px-4 py-3">
+        <div className="max-w-4xl mx-auto space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <button
+                type="button"
+                onClick={() => onNavigate(`/${slug}`)}
+                className="tap-target w-11 h-11 rounded-xl bg-slate-800 flex items-center justify-center cursor-pointer"
+                title="Abrir menú público"
+              >
+                <ArrowLeft className="w-5 h-5" />
+              </button>
+              <div className="min-w-0">
+                <h1 className="text-base sm:text-lg font-extrabold truncate">
+                  {draft.logoEmoji} {draft.nombre}
                 </h1>
+                <p className="text-xs text-slate-400">
+                  Versión publicada: <strong>v{version}</strong>
+                </p>
               </div>
-              <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">
-                Edición en vivo conectada a Cloudflare KV (`client:{slug}`)
-              </p>
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              <button
+                type="button"
+                onClick={() => onNavigate(`/${slug}/carta`)}
+                className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <FileText className="w-4 h-4 text-orange-400" />
+                <span className="hidden sm:inline">Carta Física</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate(`/${slug}/qr`)}
+                className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <QrCode className="w-4 h-4 text-orange-400" />
+                <span>QR</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => onNavigate(`/${slug}`)}
+                className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+              >
+                <Eye className="w-4 h-4" />
+                <span className="hidden sm:inline">Ver</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleLogout}
+                className="tap-target w-11 h-11 rounded-xl bg-slate-800 hover:bg-rose-900/60 text-slate-300 flex items-center justify-center cursor-pointer"
+                title="Cerrar sesión"
+              >
+                <LogOut className="w-4 h-4" />
+              </button>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={onBackToMenu}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
-            >
-              <Eye className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Ver menú</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleLockSession}
-              className="p-2 rounded-xl text-slate-500 hover:text-rose-600 dark:text-slate-400 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
-              title="Bloquear panel"
-              aria-label="Cerrar sesión de administrador"
-            >
-              <LogOut className="w-4 h-4" />
-            </button>
+          {/* Pestañas */}
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+            {[
+              { id: 'productos', label: `Productos (${draft.productos.length})` },
+              { id: 'operacion', label: 'Domicilios y Bre-B' },
+              { id: 'apariencia', label: 'Diseño y Local' },
+              { id: 'herramientas', label: 'PIN y Respaldo' },
+            ].map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={`tap-target py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer ${
+                  tab === t.id
+                    ? 'bg-orange-600 text-white'
+                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {t.label}
+              </button>
+            ))}
           </div>
-        </div>
-
-        {/* Selector de pestañas móvil */}
-        <div className="max-w-3xl mx-auto mt-3 grid grid-cols-2 gap-2 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/90">
-          <button
-            type="button"
-            onClick={() => setActiveTab('productos')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
-              activeTab === 'productos'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            <UtensilsCrossed className="w-4 h-4 text-brand" />
-            <span>Precios y Productos ({formState.productos.length})</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setActiveTab('negocio')}
-            className={`flex items-center justify-center gap-1.5 py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold transition cursor-pointer ${
-              activeTab === 'negocio'
-                ? 'bg-white dark:bg-slate-900 text-slate-900 dark:text-white shadow-2xs'
-                : 'text-slate-600 dark:text-slate-400'
-            }`}
-          >
-            <Store className="w-4 h-4 text-brand" />
-            <span>Datos del Negocio</span>
-          </button>
         </div>
       </header>
 
-      <main className="max-w-3xl mx-auto px-4 pt-4 space-y-4">
-        {/* Banner de estado al guardar */}
-        {saveMessage && (
+      <main className="max-w-4xl mx-auto px-4 pt-4 space-y-4">
+        {/* Mensajes de estado o conflicto 409 */}
+        {statusBanner && (
           <div
-            className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-bold flex items-center justify-between gap-2 border ${
-              saveMessage.type === 'success'
-                ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-300 border-emerald-200 dark:border-emerald-800'
-                : 'bg-rose-50 dark:bg-rose-950/50 text-rose-800 dark:text-rose-300 border-rose-200 dark:border-rose-800'
+            className={`p-4 rounded-2xl border flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-sm font-bold ${
+              statusBanner.type === 'success'
+                ? 'bg-emerald-100 text-emerald-950 border-emerald-400'
+                : statusBanner.type === 'conflict'
+                ? 'bg-amber-100 text-amber-950 border-amber-400'
+                : 'bg-rose-100 text-rose-950 border-rose-400'
             }`}
           >
-            <span>{saveMessage.text}</span>
-            {saveMessage.type === 'success' && (
+            <div className="flex items-start gap-2">
+              {statusBanner.type !== 'success' && (
+                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+              )}
+              <span>{statusBanner.text}</span>
+            </div>
+
+            {statusBanner.type === 'conflict' && (
               <button
                 type="button"
-                onClick={onBackToMenu}
-                className="shrink-0 underline font-extrabold cursor-pointer"
+                onClick={async () => {
+                  const fresh = await onReloadCatalog();
+                  if (fresh?.cliente) {
+                    setDraft(deepCloneConfig(fresh.cliente));
+                    setIsDirty(false);
+                    setStatusBanner(null);
+                  }
+                }}
+                className="tap-target px-4 py-2 rounded-xl bg-amber-900 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
               >
-                Abrir menú →
+                <RefreshCw className="w-4 h-4" />
+                <span>Recargar última versión</span>
               </button>
             )}
           </div>
         )}
 
-        {activeTab === 'productos' ? (
-          <>
-            {/* Barra de búsqueda rápida + Botón Agregar Producto */}
-            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
+        {/* TAB 1: PRODUCTOS Y GRUPOS DE OPCIONES */}
+        {tab === 'productos' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row gap-2.5">
               <input
                 type="search"
-                value={filterText}
-                onChange={(e) => setFilterText(e.target.value)}
-                placeholder="Filtrar producto o categoría..."
-                className="flex-1 px-3.5 py-2.5 rounded-2xl text-sm font-medium bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 focus:outline-none focus:ring-2 focus:ring-[var(--brand-primary)]/35"
+                value={searchFilter}
+                onChange={(e) => setSearchFilter(e.target.value)}
+                placeholder="Filtrar por nombre o categoría..."
+                className="tap-target flex-1 px-4 py-2.5 rounded-xl text-base bg-white border border-slate-300"
               />
-
               <button
                 type="button"
-                onClick={handleAddNewProduct}
-                className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-extrabold bg-brand shadow-brand hover:opacity-95 transition cursor-pointer"
+                onClick={addProduct}
+                className="tap-target px-5 py-3 rounded-xl text-sm font-extrabold bg-slate-900 text-white inline-flex items-center justify-center gap-2 cursor-pointer"
               >
-                <Plus className="w-4 h-4 stroke-[2.5]" />
-                <span>Agregar producto</span>
+                <Plus className="w-4 h-4" />
+                <span>Nuevo producto</span>
               </button>
             </div>
 
-            {/* Tarjetas de edición rápida de precios 2027 */}
             <div className="space-y-3">
               {visibleProducts.map((prod) => {
-                const isExpanded = Boolean(expandedIds[prod.id]);
+                const isOpen = expandedProdId === prod.id;
                 return (
                   <div
                     key={prod.id}
-                    className={`rounded-2xl bg-white dark:bg-slate-900 border p-4 shadow-2xs transition ${
-                      prod.disponible
-                        ? 'border-slate-200/90 dark:border-slate-800'
-                        : 'border-rose-200 dark:border-rose-900/60 bg-rose-50/30 dark:bg-rose-950/15'
+                    className={`rounded-2xl bg-white border p-4 space-y-3 ${
+                      prod.disponible ? 'border-slate-300' : 'border-rose-300 bg-rose-50/40'
                     }`}
                   >
-                    {/* Fila 1: Nombre + Categoría + Eliminar */}
-                    <div className="flex items-start justify-between gap-2">
-                      <div className="flex-1 grid grid-cols-1 sm:grid-cols-3 gap-2">
-                        <input
-                          type="text"
-                          value={prod.nombre}
-                          onChange={(e) =>
-                            updateProductField(prod.id, 'nombre', e.target.value)
-                          }
-                          placeholder="Nombre del producto"
-                          aria-label="Nombre del producto"
-                          className="sm:col-span-2 px-3 py-2 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)]"
-                        />
-                        <input
-                          type="text"
-                          value={prod.categoria}
-                          onChange={(e) =>
-                            updateProductField(prod.id, 'categoria', e.target.value)
-                          }
-                          placeholder="Categoría"
-                          aria-label="Categoría"
-                          className="px-3 py-2 rounded-xl text-xs font-semibold bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)]"
-                        />
-                      </div>
-
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteProduct(prod.id)}
-                        className="p-2 rounded-xl text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 transition cursor-pointer"
-                        title="Eliminar producto"
-                        aria-label={`Eliminar ${prod.nombre}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                      <input
+                        type="text"
+                        value={prod.nombre}
+                        onChange={(e) => updateProd(prod.id, { nombre: e.target.value })}
+                        placeholder="Nombre del producto"
+                        className="tap-target sm:col-span-2 px-3.5 py-2.5 rounded-xl text-base font-extrabold bg-slate-50 border border-slate-300"
+                      />
+                      <input
+                        type="text"
+                        value={prod.categoria}
+                        onChange={(e) => updateProd(prod.id, { categoria: e.target.value })}
+                        placeholder="Categoría"
+                        className="tap-target px-3.5 py-2.5 rounded-xl text-base font-semibold bg-slate-50 border border-slate-300"
+                      />
                     </div>
 
-                    {/* Fila 2: Edición rápida de precio COP + Toggles Disponible y Destacado */}
-                    <div className="mt-3 flex flex-wrap items-center justify-between gap-2.5">
-                      <div className="flex items-center gap-1.5">
-                        <div className="relative w-32 sm:w-36">
-                          <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-xs font-extrabold text-slate-400">
+                    {/* Fila rápida: Precio COP + Agotado 1 toque + Destacado + Duplicar + Expandir */}
+                    <div className="flex flex-wrap items-center justify-between gap-2.5">
+                      <div className="flex items-center gap-2">
+                        <div className="relative w-36">
+                          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm font-extrabold text-slate-500">
                             $
                           </span>
                           <input
-                            type="number"
+                            type="text"
                             inputMode="numeric"
-                            min={0}
-                            step={100}
                             value={prod.precio}
                             onChange={(e) =>
-                              updateProductField(
-                                prod.id,
-                                'precio',
-                                Math.max(0, Number.parseInt(e.target.value || '0', 10) || 0)
-                              )
+                              updateProd(prod.id, { precio: parseCleanCOP(e.target.value) })
                             }
-                            aria-label={`Precio de ${prod.nombre} en COP`}
-                            className="w-full pl-6 pr-2.5 py-2 rounded-xl text-sm font-extrabold tabular-nums bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)]"
+                            aria-label={`Precio de ${prod.nombre}`}
+                            className="tap-target w-full pl-7 pr-3 py-2 rounded-xl text-base font-extrabold tabular-nums bg-slate-50 border border-slate-300"
                           />
                         </div>
-
-                        <button
-                          type="button"
-                          onClick={() => adjustProductPrice(prod.id, -500)}
-                          className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
-                        >
-                          -500
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => adjustProductPrice(prod.id, 1000)}
-                          className="px-2 py-1.5 rounded-lg text-[11px] font-bold bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
-                        >
-                          +1.000
-                        </button>
-
-                        <span className="hidden sm:inline-block text-xs font-bold text-slate-500 dark:text-slate-400 pl-1 tabular-nums">
-                          ({formatCOP(prod.precio)})
+                        <span className="text-xs font-extrabold text-slate-600 tabular-nums">
+                          {formatCOP(prod.precio)}
                         </span>
                       </div>
 
-                      <div className="flex items-center gap-1.5">
-                        {/* Toggle Disponible / Agotado */}
+                      <div className="flex flex-wrap items-center gap-1.5">
                         <button
                           type="button"
-                          onClick={() =>
-                            updateProductField(prod.id, 'disponible', !prod.disponible)
-                          }
-                          className={`px-3 py-1.5 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
+                          onClick={() => updateProd(prod.id, { disponible: !prod.disponible })}
+                          className={`tap-target px-3.5 py-2 rounded-xl text-xs font-extrabold border cursor-pointer ${
                             prod.disponible
-                              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                              : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
+                              ? 'bg-emerald-100 text-emerald-900 border-emerald-400'
+                              : 'bg-rose-100 text-rose-900 border-rose-400'
                           }`}
                         >
                           {prod.disponible ? '● Disponible' : '✕ Agotado'}
                         </button>
 
-                        {/* Toggle Destacado */}
                         <button
                           type="button"
-                          onClick={() =>
-                            updateProductField(prod.id, 'destacado', !prod.destacado)
-                          }
-                          className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                          onClick={() => updateProd(prod.id, { destacado: !prod.destacado })}
+                          className={`tap-target px-3 py-2 rounded-xl text-xs font-extrabold border inline-flex items-center gap-1 cursor-pointer ${
                             prod.destacado
-                              ? 'bg-amber-400/20 text-amber-800 dark:text-amber-300 border-amber-400/40'
-                              : 'bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-transparent'
+                              ? 'bg-amber-100 text-amber-950 border-amber-400'
+                              : 'bg-slate-100 text-slate-600 border-slate-300'
                           }`}
-                          title="Marcar como producto destacado"
+                          title="Destacar"
                         >
-                          <Sparkles className="w-3.5 h-3.5" />
-                          <span className="hidden sm:inline">Destacado</span>
+                          <Sparkles className="w-4 h-4" />
                         </button>
 
-                        {/* Expandir descripción e imagen */}
                         <button
                           type="button"
-                          onClick={() => toggleExpandProduct(prod.id)}
-                          className="p-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700 transition cursor-pointer"
-                          title="Editar descripción y foto"
+                          onClick={() => duplicateProduct(prod)}
+                          className="tap-target px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-slate-800 border border-slate-300 inline-flex items-center gap-1 cursor-pointer"
+                          title="Duplicar producto"
                         >
-                          {isExpanded ? (
-                            <ChevronUp className="w-4 h-4" />
-                          ) : (
-                            <ChevronDown className="w-4 h-4" />
-                          )}
+                          <Copy className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => deleteProduct(prod.id)}
+                          className="tap-target px-3 py-2 rounded-xl text-xs font-bold bg-slate-100 text-rose-700 border border-slate-300 cursor-pointer"
+                          title="Eliminar producto"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+
+                        <button
+                          type="button"
+                          onClick={() => setExpandedProdId(isOpen ? null : prod.id)}
+                          className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-white inline-flex items-center gap-1 cursor-pointer"
+                        >
+                          <span>Opciones ({prod.gruposOpciones?.length || 0})</span>
+                          {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
                         </button>
                       </div>
                     </div>
 
-                    {/* Detalles opcionales colapsables (Descripción + URL Imagen) */}
-                    {isExpanded && (
-                      <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-1 gap-2.5">
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                            Descripción
-                          </label>
-                          <textarea
-                            rows={2}
-                            value={prod.descripcion}
-                            onChange={(e) =>
-                              updateProductField(prod.id, 'descripcion', e.target.value)
-                            }
-                            placeholder="Ingredientes, tamaño o detalle del servicio..."
-                            className="w-full px-3 py-2 rounded-xl text-xs font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)] resize-none"
-                          />
+                    {/* Editor expandible: Descripción, URL imagen y Grupos de Opciones */}
+                    {isOpen && (
+                      <div className="pt-3 border-t border-slate-200 space-y-4">
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                          <div>
+                            <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                              Descripción
+                            </label>
+                            <textarea
+                              rows={2}
+                              value={prod.descripcion}
+                              onChange={(e) =>
+                                updateProd(prod.id, { descripcion: e.target.value })
+                              }
+                              className="w-full px-3 py-2 rounded-xl text-base bg-slate-50 border border-slate-300"
+                            />
+                          </div>
+                          <div>
+                            <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                              URL de Foto externa (opcional)
+                            </label>
+                            <input
+                              type="url"
+                              value={prod.imagen_url}
+                              onChange={(e) =>
+                                updateProd(prod.id, { imagen_url: e.target.value })
+                              }
+                              placeholder="https://..."
+                              className="tap-target w-full px-3 py-2 rounded-xl text-base bg-slate-50 border border-slate-300"
+                            />
+                          </div>
                         </div>
 
-                        <div>
-                          <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
-                            URL de Foto (opcional)
-                          </label>
-                          <input
-                            type="url"
-                            value={prod.imagen_url}
-                            onChange={(e) =>
-                              updateProductField(prod.id, 'imagen_url', e.target.value)
-                            }
-                            placeholder="https://..."
-                            className="w-full px-3 py-2 rounded-xl text-xs font-medium bg-slate-50 dark:bg-slate-800/80 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)]"
-                          />
+                        {/* Grupos de Opciones / Combos / Adiciones */}
+                        <div className="space-y-3">
+                          <div className="flex items-center justify-between">
+                            <h4 className="text-sm font-extrabold">
+                              Grupos de opciones (bebidas, términos, adiciones)
+                            </h4>
+                            <button
+                              type="button"
+                              onClick={() => addOptionGroup(prod.id)}
+                              className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-orange-600 text-white inline-flex items-center gap-1 cursor-pointer"
+                            >
+                              <Plus className="w-3.5 h-3.5" />
+                              <span>Agregar grupo</span>
+                            </button>
+                          </div>
+
+                          {(prod.gruposOpciones || []).map((g, gIdx) => (
+                            <div
+                              key={gIdx}
+                              className="p-3.5 rounded-xl bg-slate-50 border border-slate-300 space-y-3"
+                            >
+                              <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={g.nombre}
+                                  onChange={(e) =>
+                                    updateOptionGroup(prod.id, gIdx, { nombre: e.target.value })
+                                  }
+                                  placeholder="Ej. Elige tu bebida"
+                                  className="tap-target flex-1 min-w-[180px] px-3 py-2 rounded-lg text-sm font-extrabold bg-white border border-slate-300"
+                                />
+
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    updateOptionGroup(prod.id, gIdx, {
+                                      obligatorio: !g.obligatorio,
+                                      min: !g.obligatorio ? 1 : 0,
+                                    })
+                                  }
+                                  className={`tap-target px-3 py-2 rounded-lg text-xs font-extrabold border cursor-pointer ${
+                                    g.obligatorio
+                                      ? 'bg-amber-200 text-amber-950 border-amber-400'
+                                      : 'bg-white text-slate-700 border-slate-300'
+                                  }`}
+                                >
+                                  {g.obligatorio ? 'Obligatorio' : 'Opcional'}
+                                </button>
+
+                                <label className="text-xs font-bold flex items-center gap-1">
+                                  <span>Máx:</span>
+                                  <input
+                                    type="number"
+                                    min={1}
+                                    max={15}
+                                    value={g.max}
+                                    onChange={(e) =>
+                                      updateOptionGroup(prod.id, gIdx, {
+                                        max: Math.max(1, Number(e.target.value) || 1),
+                                      })
+                                    }
+                                    className="tap-target w-16 px-2 py-1.5 rounded-lg text-sm font-extrabold bg-white border border-slate-300 text-center"
+                                  />
+                                </label>
+
+                                <button
+                                  type="button"
+                                  onClick={() => removeOptionGroup(prod.id, gIdx)}
+                                  className="tap-target px-2.5 py-2 rounded-lg text-rose-700 bg-white border border-slate-300 cursor-pointer"
+                                  title="Quitar grupo"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+
+                              <div className="space-y-2 pl-2 border-l-2 border-slate-300">
+                                {(g.opciones || []).map((opt, oIdx) => (
+                                  <div key={oIdx} className="flex items-center gap-2">
+                                    <input
+                                      type="text"
+                                      value={opt.nombre}
+                                      onChange={(e) =>
+                                        updateOptionChoice(prod.id, gIdx, oIdx, {
+                                          nombre: e.target.value,
+                                        })
+                                      }
+                                      placeholder="Opción"
+                                      className="tap-target flex-1 px-3 py-2 rounded-lg text-sm bg-white border border-slate-300"
+                                    />
+                                    <input
+                                      type="text"
+                                      inputMode="numeric"
+                                      value={opt.precio}
+                                      onChange={(e) =>
+                                        updateOptionChoice(prod.id, gIdx, oIdx, {
+                                          precio: parseCleanCOP(e.target.value),
+                                        })
+                                      }
+                                      placeholder="+$0"
+                                      className="tap-target w-28 px-3 py-2 rounded-lg text-sm font-bold tabular-nums bg-white border border-slate-300"
+                                    />
+                                    <button
+                                      type="button"
+                                      onClick={() => removeOptionChoice(prod.id, gIdx, oIdx)}
+                                      className="tap-target px-2.5 rounded-lg text-rose-600 bg-white border border-slate-300 cursor-pointer"
+                                    >
+                                      <Trash2 className="w-4 h-4" />
+                                    </button>
+                                  </div>
+                                ))}
+
+                                <button
+                                  type="button"
+                                  onClick={() => addOptionChoice(prod.id, gIdx)}
+                                  className="tap-target px-3 py-1.5 rounded-lg text-xs font-extrabold bg-white border border-slate-300 cursor-pointer"
+                                >
+                                  + Añadir opción
+                                </button>
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       </div>
                     )}
@@ -657,180 +939,574 @@ export function AdminOwnerPanel({
                 );
               })}
             </div>
-          </>
-        ) : (
-          /* PESTAÑA DE DATOS BÁSICOS DEL NEGOCIO */
-          <div className="rounded-3xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-5 space-y-4 shadow-2xs">
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Nombre del negocio
-                </label>
-                <input
-                  type="text"
-                  value={formState.nombre}
-                  onChange={(e) => updateBusinessField('nombre', e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)]"
-                />
+          </div>
+        )}
+
+        {/* TAB 2: OPERACIÓN, PAUSA HOY, ZONAS DE DOMICILIO Y BRE-B */}
+        {tab === 'operacion' && (
+          <div className="space-y-5">
+            {/* Modo de operación y Pausa rápida */}
+            <div className="rounded-2xl bg-white border border-slate-300 p-5 space-y-4">
+              <h2 className="text-lg font-extrabold">Modo del catálogo y estado de pedidos</h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => markChanged((p) => ({ ...p, modoOperacion: 'whatsapp' }))}
+                  className={`tap-target p-3.5 rounded-xl border text-left cursor-pointer ${
+                    draft.modoOperacion === 'whatsapp'
+                      ? 'border-orange-600 bg-orange-50 font-extrabold'
+                      : 'border-slate-300'
+                  }`}
+                >
+                  <p className="text-base font-extrabold">Pedidos por WhatsApp</p>
+                  <p className="text-xs text-slate-600">Activa carrito, opciones y domicilio</p>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => markChanged((p) => ({ ...p, modoOperacion: 'solo_carta' }))}
+                  className={`tap-target p-3.5 rounded-xl border text-left cursor-pointer ${
+                    draft.modoOperacion === 'solo_carta'
+                      ? 'border-orange-600 bg-orange-50 font-extrabold'
+                      : 'border-slate-300'
+                  }`}
+                >
+                  <p className="text-base font-extrabold">Solo Carta (Lectura en mesa)</p>
+                  <p className="text-xs text-slate-600">Oculta el carrito de compras</p>
+                </button>
               </div>
 
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                  WhatsApp de pedidos (con indicativo 57)
-                </label>
-                <input
-                  type="tel"
-                  inputMode="numeric"
-                  value={formState.whatsapp}
-                  onChange={(e) =>
-                    updateBusinessField('whatsapp', e.target.value.replace(/[^\d]/g, ''))
+              <div className="pt-2 border-t border-slate-200 space-y-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-base font-extrabold">Pausar pedidos hoy</p>
+                    <p className="text-xs text-slate-600">
+                      Muestra tu carta pero detiene temporalmente nuevos pedidos por alta demanda.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      markChanged((p) => ({ ...p, pausarPedidosHoy: !p.pausarPedidosHoy }))
+                    }
+                    className={`tap-target px-4 py-2.5 rounded-xl text-sm font-extrabold cursor-pointer ${
+                      draft.pausarPedidosHoy
+                        ? 'bg-amber-500 text-slate-950'
+                        : 'bg-slate-200 text-slate-800'
+                    }`}
+                  >
+                    {draft.pausarPedidosHoy ? '⏸ Pedidos Pausados' : '▶ Recibiendo Pedidos'}
+                  </button>
+                </div>
+
+                {draft.pausarPedidosHoy && (
+                  <input
+                    type="text"
+                    value={draft.mensajePausa}
+                    onChange={(e) =>
+                      markChanged((p) => ({ ...p, mensajePausa: e.target.value }))
+                    }
+                    placeholder="Mensaje visible para tus clientes..."
+                    className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                  />
+                )}
+              </div>
+            </div>
+
+            {/* Llave Bre-B / Nequi / Daviplata */}
+            <div className="rounded-2xl bg-white border border-slate-300 p-5 space-y-4">
+              <h2 className="text-lg font-extrabold">Pagos: Llave Bre-B / Nequi / Efectivo</h2>
+
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={() =>
+                    markChanged((p) => ({
+                      ...p,
+                      pagos: { ...p.pagos, aceptaTransferencia: !p.pagos.aceptaTransferencia },
+                    }))
                   }
-                  placeholder="573001234567"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm font-bold bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)]"
-                />
+                  className={`tap-target px-4 py-2.5 rounded-xl text-sm font-extrabold border cursor-pointer ${
+                    draft.pagos.aceptaTransferencia
+                      ? 'bg-emerald-100 text-emerald-950 border-emerald-400'
+                      : 'bg-slate-100 text-slate-600 border-slate-300'
+                  }`}
+                >
+                  {draft.pagos.aceptaTransferencia ? '✓ Acepta Bre-B / Nequi' : '✕ Sin transferencia'}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    markChanged((p) => ({
+                      ...p,
+                      pagos: { ...p.pagos, aceptaEfectivo: !p.pagos.aceptaEfectivo },
+                    }))
+                  }
+                  className={`tap-target px-4 py-2.5 rounded-xl text-sm font-extrabold border cursor-pointer ${
+                    draft.pagos.aceptaEfectivo
+                      ? 'bg-emerald-100 text-emerald-950 border-emerald-400'
+                      : 'bg-slate-100 text-slate-600 border-slate-300'
+                  }`}
+                >
+                  {draft.pagos.aceptaEfectivo ? '✓ Acepta Efectivo' : '✕ Sin efectivo'}
+                </button>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                    Etiqueta
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.pagos.etiquetaLlave}
+                    onChange={(e) =>
+                      markChanged((p) => ({
+                        ...p,
+                        pagos: { ...p.pagos, etiquetaLlave: e.target.value },
+                      }))
+                    }
+                    className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                    Llave Bre-B o Celular Nequi
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.pagos.llaveBreB}
+                    onChange={(e) =>
+                      markChanged((p) => ({
+                        ...p,
+                        pagos: { ...p.pagos, llaveBreB: e.target.value },
+                      }))
+                    }
+                    placeholder="Ej. @minegocio2027 o 3001234567"
+                    className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base font-extrabold bg-slate-50 border border-slate-300"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                    Nombre del titular
+                  </label>
+                  <input
+                    type="text"
+                    value={draft.pagos.titularCuenta}
+                    onChange={(e) =>
+                      markChanged((p) => ({
+                        ...p,
+                        pagos: { ...p.pagos, titularCuenta: e.target.value },
+                      }))
+                    }
+                    className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                  />
+                </div>
+              </div>
+            </div>
+
+            {/* Zonas de domicilio */}
+            <div className="rounded-2xl bg-white border border-slate-300 p-5 space-y-4">
+              <div className="flex items-center justify-between gap-2">
+                <div>
+                  <h2 className="text-lg font-extrabold">Zonas de domicilio por barrio</h2>
+                  <p className="text-xs text-slate-600">
+                    Define tarifas claras y pedido mínimo en COP.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={addDeliveryZone}
+                  className="tap-target px-4 py-2.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white inline-flex items-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-4 h-4" />
+                  <span>Agregar zona</span>
+                </button>
+              </div>
+
+              <div className="space-y-2.5">
+                {draft.zonasDomicilio.map((z) => (
+                  <div
+                    key={z.id}
+                    className="grid grid-cols-1 sm:grid-cols-7 gap-2 p-3 rounded-xl bg-slate-50 border border-slate-300 items-center"
+                  >
+                    <input
+                      type="text"
+                      value={z.nombre}
+                      onChange={(e) => updateZone(z.id, { nombre: e.target.value })}
+                      placeholder="Barrios incluidos"
+                      className="tap-target sm:col-span-3 px-3 py-2 rounded-lg text-base font-bold bg-white border border-slate-300"
+                    />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={z.precio}
+                      onChange={(e) =>
+                        updateZone(z.id, { precio: parseCleanCOP(e.target.value) })
+                      }
+                      placeholder="Tarifa COP"
+                      aria-label="Valor domicilio"
+                      className="tap-target sm:col-span-2 px-3 py-2 rounded-lg text-base font-bold bg-white border border-slate-300"
+                    />
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      value={z.pedidoMinimo}
+                      onChange={(e) =>
+                        updateZone(z.id, { pedidoMinimo: parseCleanCOP(e.target.value) })
+                      }
+                      placeholder="Mínimo COP"
+                      aria-label="Pedido mínimo"
+                      className="tap-target sm:col-span-1 px-3 py-2 rounded-lg text-sm font-bold bg-white border border-slate-300"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeZone(z.id)}
+                      className="tap-target px-3 py-2 rounded-lg text-rose-600 bg-white border border-slate-300 flex items-center justify-center cursor-pointer"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: APARIENCIA (2 LAYOUTS x 3 ESTILOS) Y DATOS DEL LOCAL */}
+        {tab === 'apariencia' && (
+          <div className="rounded-2xl bg-white border border-slate-300 p-5 space-y-5">
+            <div>
+              <h2 className="text-lg font-extrabold mb-2">Layout de productos (2 opciones)</h2>
+              <div className="grid grid-cols-2 gap-3">
+                {[
+                  { id: 'tarjetas', title: 'Tarjetas con foto', sub: 'Visual para comidas rápidas y tiendas' },
+                  { id: 'lista', title: 'Lista compacta', sub: 'Lectura ágil para cartas amplias' },
+                ].map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    onClick={() => markChanged((p) => ({ ...p, layout: l.id }))}
+                    className={`tap-target p-3.5 rounded-xl border text-left cursor-pointer ${
+                      draft.layout === l.id
+                        ? 'border-orange-600 bg-orange-50'
+                        : 'border-slate-300'
+                    }`}
+                  >
+                    <p className="text-base font-extrabold">{l.title}</p>
+                    <p className="text-xs text-slate-600">{l.sub}</p>
+                  </button>
+                ))}
               </div>
             </div>
 
             <div>
-              <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                Subtítulo / Especialidad
-              </label>
-              <input
-                type="text"
-                value={formState.subtitulo}
-                onChange={(e) => updateBusinessField('subtitulo', e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)]"
-              />
-            </div>
-
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Horario de atención
-                </label>
-                <input
-                  type="text"
-                  value={formState.horario}
-                  onChange={(e) => updateBusinessField('horario', e.target.value)}
-                  placeholder="Lun a Dom · 8:00 AM – 9:00 PM"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)]"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                  Ciudad / Sede
-                </label>
-                <input
-                  type="text"
-                  value={formState.ciudad}
-                  onChange={(e) => updateBusinessField('ciudad', e.target.value)}
-                  placeholder="Medellín, Colombia"
-                  className="w-full px-3.5 py-2.5 rounded-xl text-sm font-medium bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 focus:outline-none focus:border-[var(--brand-primary)]"
-                />
+              <h2 className="text-lg font-extrabold mb-2">Estilo visual (3 ambientes)</h2>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                {[
+                  { id: 'urbano', title: 'Urbano Oscuro', bg: '#0f172a', fg: '#f8fafc' },
+                  { id: 'claro', title: 'Claro Moderno', bg: '#f8fafc', fg: '#0f172a' },
+                  { id: 'editorial', title: 'Editorial Crema', bg: '#faf5ec', fg: '#261c14' },
+                ].map((s) => (
+                  <button
+                    key={s.id}
+                    type="button"
+                    onClick={() => markChanged((p) => ({ ...p, estilo: s.id }))}
+                    className={`tap-target p-3.5 rounded-xl border-2 text-left cursor-pointer ${
+                      draft.estilo === s.id ? 'border-orange-600' : 'border-slate-300'
+                    }`}
+                    style={{ backgroundColor: s.bg, color: s.fg }}
+                  >
+                    <p className="text-base font-extrabold">{s.title}</p>
+                    <p className="text-xs opacity-80">Alto contraste móvil</p>
+                  </button>
+                ))}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-              {/* Selector de Color de Marca */}
-              <div>
-                <label className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                  <Palette className="w-3.5 h-3.5 text-brand" />
-                  <span>Color primario de marca</span>
-                </label>
-                <div className="flex items-center gap-2.5">
-                  <input
-                    type="color"
-                    value={formState.colorPrimario}
-                    onChange={(e) =>
-                      updateBusinessField('colorPrimario', e.target.value.toUpperCase())
-                    }
-                    className="w-11 h-11 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer bg-transparent p-0.5"
+            <div>
+              <span className="block text-sm font-extrabold mb-2">Color primario de marca</span>
+              <div className="flex flex-wrap items-center gap-3">
+                <input
+                  type="color"
+                  value={draft.colorPrimario}
+                  onChange={(e) =>
+                    markChanged((p) => ({ ...p, colorPrimario: e.target.value.toUpperCase() }))
+                  }
+                  className="w-12 h-12 rounded-xl border border-slate-300 cursor-pointer"
+                />
+                {COLOR_SWATCHES.map((hex) => (
+                  <button
+                    key={hex}
+                    type="button"
+                    onClick={() => markChanged((p) => ({ ...p, colorPrimario: hex }))}
+                    className={`w-11 h-11 rounded-xl border-2 cursor-pointer ${
+                      draft.colorPrimario.toUpperCase() === hex
+                        ? 'border-black scale-105'
+                        : 'border-white'
+                    }`}
+                    style={{ backgroundColor: hex }}
+                    aria-label={`Color ${hex}`}
                   />
-                  <div className="flex flex-wrap gap-1.5">
-                    {BRAND_SWATCHES.map((swatch) => (
-                      <button
-                        key={swatch}
-                        type="button"
-                        onClick={() => updateBusinessField('colorPrimario', swatch)}
-                        className="w-7 h-7 rounded-full border-2 border-white dark:border-slate-800 shadow-xs flex items-center justify-center cursor-pointer"
-                        style={{ backgroundColor: swatch }}
-                        aria-label={`Elegir color ${swatch}`}
-                      >
-                        {formState.colorPrimario.toUpperCase() === swatch && (
-                          <Check className="w-3.5 h-3.5 text-white stroke-[3]" />
-                        )}
-                      </button>
-                    ))}
-                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+              <div>
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  Nombre comercial
+                </label>
+                <input
+                  type="text"
+                  value={draft.nombre}
+                  onChange={(e) => markChanged((p) => ({ ...p, nombre: e.target.value }))}
+                  className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base font-bold bg-slate-50 border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  WhatsApp (10 dígitos o con 57)
+                </label>
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={draft.whatsapp}
+                  onChange={(e) =>
+                    markChanged((p) => ({
+                      ...p,
+                      whatsapp: e.target.value.replace(/[^\d]/g, ''),
+                    }))
+                  }
+                  className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base font-bold bg-slate-50 border border-slate-300"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  Descripción corta
+                </label>
+                <input
+                  type="text"
+                  value={draft.subtitulo}
+                  onChange={(e) => markChanged((p) => ({ ...p, subtitulo: e.target.value }))}
+                  className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  Ciudad
+                </label>
+                <input
+                  type="text"
+                  value={draft.ciudad}
+                  onChange={(e) => markChanged((p) => ({ ...p, ciudad: e.target.value }))}
+                  className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  Dirección física
+                </label>
+                <input
+                  type="text"
+                  value={draft.direccionFisica}
+                  onChange={(e) =>
+                    markChanged((p) => ({ ...p, direccionFisica: e.target.value }))
+                  }
+                  className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  Texto de horario
+                </label>
+                <input
+                  type="text"
+                  value={draft.horarioTexto}
+                  onChange={(e) =>
+                    markChanged((p) => ({ ...p, horarioTexto: e.target.value }))
+                  }
+                  className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                    Abre (24h CO)
+                  </label>
+                  <input
+                    type="time"
+                    value={draft.horaApertura}
+                    onChange={(e) =>
+                      markChanged((p) => ({ ...p, horaApertura: e.target.value }))
+                    }
+                    className="tap-target w-full px-3 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                    Cierra (24h CO)
+                  </label>
+                  <input
+                    type="time"
+                    value={draft.horaCierre}
+                    onChange={(e) =>
+                      markChanged((p) => ({ ...p, horaCierre: e.target.value }))
+                    }
+                    className="tap-target w-full px-3 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                  />
                 </div>
               </div>
-
-              {/* Emoji + Estado Abierto/Cerrado */}
-              <div className="flex items-end justify-between gap-3">
-                <div className="w-24">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Emoji Logo
-                  </label>
+              <div>
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  Emoji / URL Logo (opcional)
+                </label>
+                <div className="flex gap-2">
                   <input
                     type="text"
                     maxLength={4}
-                    value={formState.logoEmoji}
-                    onChange={(e) => updateBusinessField('logoEmoji', e.target.value)}
-                    className="w-full px-3 py-2 rounded-xl text-center text-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700"
+                    value={draft.logoEmoji}
+                    onChange={(e) => markChanged((p) => ({ ...p, logoEmoji: e.target.value }))}
+                    className="tap-target w-16 text-center text-xl rounded-xl bg-slate-50 border border-slate-300"
+                  />
+                  <input
+                    type="url"
+                    value={draft.logoUrl}
+                    onChange={(e) => markChanged((p) => ({ ...p, logoUrl: e.target.value }))}
+                    placeholder="https://... (logo)"
+                    className="tap-target flex-1 px-3 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
                   />
                 </div>
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                  URL Banner superior (opcional)
+                </label>
+                <input
+                  type="url"
+                  value={draft.bannerUrl}
+                  onChange={(e) => markChanged((p) => ({ ...p, bannerUrl: e.target.value }))}
+                  placeholder="https://..."
+                  className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
-                <div className="flex-1">
-                  <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                    Estado del local
-                  </label>
-                  <button
-                    type="button"
-                    onClick={() => updateBusinessField('abierto', !formState.abierto)}
-                    className={`w-full py-2.5 px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer ${
-                      formState.abierto
-                        ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
-                        : 'bg-rose-500/15 text-rose-700 dark:text-rose-300 border-rose-500/30'
-                    }`}
-                  >
-                    {formState.abierto ? '🟢 Abierto al público' : '🔴 Cerrado temporalmente'}
-                  </button>
-                </div>
+        {/* TAB 4: CAMBIAR PIN, EXPORTAR CSV/JSON E IMPRIMIBLES */}
+        {tab === 'herramientas' && (
+          <div className="space-y-4">
+            <div className="rounded-2xl bg-white border border-slate-300 p-5 space-y-3">
+              <h2 className="text-lg font-extrabold">Imprimibles sincronizados</h2>
+              <p className="text-sm text-slate-600">
+                Abre tu carta física tamaño Carta/A4 o tu póster QR actualizado con los últimos precios publicados.
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <button
+                  type="button"
+                  onClick={() => onNavigate(`/${slug}/carta`)}
+                  className="tap-target px-4 py-3 rounded-xl text-base font-extrabold bg-slate-900 text-white inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <FileText className="w-5 h-5 text-orange-400" />
+                  <span>Abrir Carta Física PDF</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => onNavigate(`/${slug}/qr`)}
+                  className="tap-target px-4 py-3 rounded-xl text-base font-extrabold bg-slate-900 text-white inline-flex items-center justify-center gap-2 cursor-pointer"
+                >
+                  <QrCode className="w-5 h-5 text-orange-400" />
+                  <span>Abrir Póster QR</span>
+                </button>
+              </div>
+            </div>
+
+            <div className="rounded-2xl bg-white border border-slate-300 p-5 space-y-3">
+              <h2 className="text-lg font-extrabold">Cambiar PIN de acceso (mínimo 6 dígitos)</h2>
+              <p className="text-xs text-slate-600">
+                Escribe un nuevo PIN numérico y pulsa &ldquo;Publicar cambios&rdquo; abajo para aplicarlo.
+              </p>
+              <input
+                type="password"
+                inputMode="numeric"
+                maxLength={12}
+                value={newPin}
+                onChange={(e) => {
+                  setNewPin(e.target.value.replace(/[^\d]/g, ''));
+                  setIsDirty(true);
+                }}
+                placeholder="Dejar vacío para conservar PIN actual"
+                className="tap-target w-full sm:max-w-xs px-4 py-2.5 rounded-xl text-base font-extrabold bg-slate-50 border border-slate-300"
+              />
+            </div>
+
+            <div className="rounded-2xl bg-white border border-slate-300 p-5 space-y-3">
+              <h2 className="text-lg font-extrabold">Exportar copia de respaldo</h2>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={exportCatalogCsv}
+                  className="tap-target px-4 py-2.5 rounded-xl text-sm font-extrabold bg-slate-100 border border-slate-300 inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Descargar Excel / CSV</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={exportCatalogJson}
+                  className="tap-target px-4 py-2.5 rounded-xl text-sm font-extrabold bg-slate-100 border border-slate-300 inline-flex items-center gap-2 cursor-pointer"
+                >
+                  <Download className="w-4 h-4" />
+                  <span>Descargar Respaldo JSON</span>
+                </button>
               </div>
             </div>
           </div>
         )}
       </main>
 
-      {/* Barra inferior fija para Guardar Cambios en Cloudflare KV */}
-      <div className="fixed inset-x-0 bottom-0 z-40 bg-white/90 dark:bg-slate-900/90 backdrop-blur-xl border-t border-slate-200/85 dark:border-slate-800 p-3 sm:p-4">
-        <div className="max-w-3xl mx-auto flex items-center justify-between gap-3">
-          <div className="text-xs font-semibold text-slate-600 dark:text-slate-300 truncate">
+      {/* Barra fija inferior de Publicación en Borrador */}
+      <div className="fixed inset-x-0 bottom-0 z-40 bg-slate-900 text-white border-t border-slate-800 p-3 sm:p-4">
+        <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
+          <div className="min-w-0">
             {isDirty ? (
-              <span className="text-amber-600 dark:text-amber-400 font-bold">
-                ● Tienes cambios listos para publicar
-              </span>
+              <div className="flex items-center gap-2">
+                <span className="text-xs sm:text-sm font-extrabold text-amber-400 truncate">
+                  ● Cambios sin publicar (borrador)
+                </span>
+                <button
+                  type="button"
+                  onClick={handleDiscardDraft}
+                  className="text-xs underline text-slate-300 hover:text-white shrink-0 cursor-pointer"
+                >
+                  Descartar
+                </button>
+              </div>
             ) : (
-              <span>Catálogo sincronizado</span>
+              <span className="text-xs sm:text-sm font-semibold text-slate-300">
+                Todo publicado · v{version}
+              </span>
             )}
           </div>
 
           <button
             type="button"
-            onClick={handleSaveChanges}
-            disabled={isSaving}
-            className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl text-sm font-extrabold bg-brand shadow-brand hover:opacity-95 active:scale-[0.99] disabled:opacity-60 transition cursor-pointer"
+            onClick={handlePublishChanges}
+            disabled={isPublishing}
+            className="tap-target px-5 py-3 rounded-xl text-sm sm:text-base font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white disabled:opacity-50 inline-flex items-center gap-2 shrink-0 cursor-pointer"
           >
-            {isSaving ? (
+            {isPublishing ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>Guardando en KV...</span>
+                <span>Publicando...</span>
               </>
             ) : (
               <>
                 <Save className="w-4 h-4" />
-                <span>Guardar cambios</span>
+                <span>Publicar cambios</span>
               </>
             )}
           </button>
@@ -838,22 +1514,4 @@ export function AdminOwnerPanel({
       </div>
     </div>
   );
-}
-
-function cloneClientForForm(cliente) {
-  return {
-    nombre: cliente?.nombre || '',
-    subtitulo: cliente?.subtitulo || '',
-    whatsapp: cliente?.whatsapp || '',
-    ciudad: cliente?.ciudad || '',
-    horario: cliente?.horario || '',
-    abierto: cliente?.abierto !== false,
-    moneda: cliente?.moneda || 'COP',
-    colorPrimario: cliente?.colorPrimario || '#D97706',
-    logoEmoji: cliente?.logoEmoji || '☕',
-    logoUrl: cliente?.logoUrl || '',
-    productos: Array.isArray(cliente?.productos)
-      ? cliente.productos.map((p) => ({ ...p }))
-      : [],
-  };
 }

@@ -1,8 +1,8 @@
 name = "carta-qr-2027"
 pages_build_output_dir = "dist"
-compatibility_date = "2026-12-01"
+compatibility_date = "2025-03-01"
 
-[[kv_namespaces]]
-binding = "MENUS_KV"
-id = "30bbb37f96744d2a9815a77c415dc43b"
-preview_id = "30bbb37f96744d2a9815a77c415dc43b"
+[[d1_databases]]
+binding = "DB"
+database_name = "carta_qr_db"
+database_id = "31943931-ccaa-47d2-b58a-1dc0b1fcbd3d"

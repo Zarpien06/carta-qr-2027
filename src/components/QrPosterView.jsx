@@ -1,59 +1,54 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import QRCode from 'qrcode';
 import {
+  AlertTriangle,
   ArrowLeft,
   Check,
   Copy,
   Download,
   MapPin,
-  MessageCircle,
+  Palette,
   Printer,
-  Smartphone,
 } from 'lucide-react';
-import { buildCleanClientUrl } from '../utils/formatters';
+import { buildPublicCatalogUrl, detectInAppBrowser } from '../utils/colombia';
 
 export function QrPosterView({ cliente, slug, onBackToMenu }) {
   const canvasRef = useRef(null);
+  const [bwMode, setBwMode] = useState(false);
   const [pngDataUrl, setPngDataUrl] = useState('');
   const [copied, setCopied] = useState(false);
   const [logoError, setLogoError] = useState(false);
 
-  const cleanMenuUrl = buildCleanClientUrl(slug);
+  const cleanMenuUrl = buildPublicCatalogUrl(slug);
+  const isInApp = useMemo(() => detectInAppBrowser(), []);
+  const brandHex = bwMode ? '#000000' : cliente.colorPrimario || '#EA580C';
 
   useEffect(() => {
     let active = true;
 
     async function renderQr() {
       try {
+        const qrDark = bwMode ? '#000000' : '#0f172a';
         if (canvasRef.current) {
           await QRCode.toCanvas(canvasRef.current, cleanMenuUrl, {
             width: 280,
             margin: 2,
             errorCorrectionLevel: 'H',
-            color: {
-              dark: '#0f172a',
-              light: '#ffffff',
-            },
+            color: { dark: qrDark, light: '#ffffff' },
           });
         }
 
-        // Imagen PNG en alta resolución (1200x1200) para descarga e imprenta
-        const highResPng = await QRCode.toDataURL(cleanMenuUrl, {
+        const highRes = await QRCode.toDataURL(cleanMenuUrl, {
           type: 'image/png',
           width: 1200,
           margin: 3,
           errorCorrectionLevel: 'H',
-          color: {
-            dark: '#0f172a',
-            light: '#ffffff',
-          },
+          color: { dark: qrDark, light: '#ffffff' },
         });
 
-        if (active) {
-          setPngDataUrl(highResPng);
-        }
+        if (active) setPngDataUrl(highRes);
       } catch (err) {
-        console.error('Error generando código QR:', err);
+        console.error('Error generando QR:', err);
       }
     }
 
@@ -61,20 +56,16 @@ export function QrPosterView({ cliente, slug, onBackToMenu }) {
     return () => {
       active = false;
     };
-  }, [cleanMenuUrl]);
+  }, [cleanMenuUrl, bwMode]);
 
   const handleDownloadPng = () => {
     if (!pngDataUrl) return;
     const link = document.createElement('a');
     link.href = pngDataUrl;
-    link.download = `qr-menu-${slug}-2027.png`;
+    link.download = `qr-${slug}-${bwMode ? 'bn' : 'color'}.png`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-  };
-
-  const handlePrint = () => {
-    window.print();
   };
 
   const handleCopyUrl = async () => {
@@ -83,170 +74,180 @@ export function QrPosterView({ cliente, slug, onBackToMenu }) {
       setCopied(true);
       setTimeout(() => setCopied(false), 2200);
     } catch {
-      // Fallback silencioso
+      // Ignorar
     }
   };
 
   return (
-    <div className="min-h-screen bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-white py-6 px-4 transition-colors">
-      {/* Barra de controles (oculta al imprimir) */}
-      <div className="no-print max-w-xl mx-auto mb-6 flex flex-wrap items-center justify-between gap-3">
+    <div className="min-h-screen bg-slate-200 text-slate-950 py-6 px-4 print:bg-white print:p-0">
+      {/* Aviso si detecta navegador interno de Instagram o TikTok */}
+      {isInApp && (
+        <div className="no-print max-w-xl mx-auto mb-4 p-4 rounded-2xl bg-amber-100 text-amber-950 border border-amber-400 flex items-start gap-3">
+          <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" />
+          <div className="text-sm font-semibold">
+            Estás viendo esto dentro del navegador interno de Instagram o TikTok. Para descargar el PNG o guardar en PDF sin bloqueos, toca el menú <strong>(•••)</strong> y elige <strong>&ldquo;Abrir en el navegador&rdquo;</strong>.
+          </div>
+        </div>
+      )}
+
+      {/* Barra superior (oculta al imprimir) */}
+      <div className="no-print max-w-xl mx-auto mb-5 bg-slate-900 text-white rounded-2xl p-3.5 flex flex-wrap items-center justify-between gap-2.5">
         <button
           type="button"
           onClick={onBackToMenu}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 hover:border-brand-soft shadow-2xs transition cursor-pointer"
+          className="tap-target inline-flex items-center gap-2 px-3.5 py-2.5 rounded-xl text-sm font-extrabold bg-slate-800 hover:bg-slate-700 cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
-          <span>Volver al menú</span>
+          <span>Menú</span>
         </button>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700">
+          <button
+            type="button"
+            onClick={() => setBwMode(false)}
+            className={`tap-target px-3 py-2 rounded-lg text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer ${
+              !bwMode ? 'bg-orange-600 text-white' : 'text-slate-300'
+            }`}
+          >
+            <Palette className="w-3.5 h-3.5" />
+            <span>Color</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setBwMode(true)}
+            className={`tap-target px-3 py-2 rounded-lg text-xs font-extrabold cursor-pointer ${
+              bwMode ? 'bg-white text-black' : 'text-slate-300'
+            }`}
+          >
+            Blanco y Negro
+          </button>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto justify-end">
           <button
             type="button"
             onClick={handleCopyUrl}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-800 hover:border-brand-soft shadow-2xs transition cursor-pointer"
+            className="tap-target inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 cursor-pointer"
           >
-            {copied ? (
-              <>
-                <Check className="w-4 h-4 text-emerald-500" />
-                <span>URL copiada</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-4 h-4" />
-                <span>Copiar enlace</span>
-              </>
-            )}
+            {copied ? <Check className="w-4 h-4 text-emerald-400" /> : <Copy className="w-4 h-4" />}
+            <span>{copied ? 'Copiado' : 'URL'}</span>
           </button>
 
           <button
             type="button"
             onClick={handleDownloadPng}
             disabled={!pngDataUrl}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs sm:text-sm font-bold bg-white dark:bg-slate-900 text-slate-800 dark:text-white border border-slate-200 dark:border-slate-800 hover:border-brand shadow-2xs transition cursor-pointer disabled:opacity-50"
+            className="tap-target inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 cursor-pointer disabled:opacity-50"
           >
-            <Download className="w-4 h-4 text-brand" />
-            <span>Descargar QR en PNG</span>
+            <Download className="w-4 h-4" />
+            <span>PNG</span>
           </button>
 
           <button
             type="button"
-            onClick={handlePrint}
-            className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-brand shadow-brand hover:opacity-95 transition cursor-pointer"
+            onClick={() => window.print()}
+            className="tap-target inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-500 text-white cursor-pointer"
           >
             <Printer className="w-4 h-4" />
-            <span>Imprimir / Guardar PDF</span>
+            <span>Imprimir / PDF</span>
           </button>
         </div>
       </div>
 
-      {/* Hoja Póster lista para imprimir (A4 / Hablador de mesa acrílico) */}
-      <main className="print-poster-sheet max-w-xl mx-auto rounded-[2rem] bg-white text-slate-900 shadow-xl border border-slate-200/90 overflow-hidden">
-        {/* Franja superior con el color de marca */}
-        <div className="bg-brand px-8 pt-8 pb-10 text-center relative overflow-hidden">
+      {/* Póster QR Listo para Imprimir */}
+      <main
+        className={`print-sheet max-w-xl mx-auto rounded-3xl print:rounded-2xl bg-white text-black shadow-xl overflow-hidden border-2`}
+        style={{ borderColor: brandHex }}
+      >
+        {/* Cabecera del póster */}
+        <div
+          className="px-8 py-8 text-center border-b-2"
+          style={{
+            backgroundColor: bwMode ? '#ffffff' : brandHex,
+            color: bwMode ? '#000000' : '#ffffff',
+            borderColor: brandHex,
+          }}
+        >
           <div
-            className="pointer-events-none absolute inset-0 opacity-15"
-            style={{
-              backgroundImage:
-                'radial-gradient(circle at 20% 20%, #ffffff 2px, transparent 2px), radial-gradient(circle at 80% 60%, #ffffff 2px, transparent 2px)',
-              backgroundSize: '28px 28px',
-            }}
-            aria-hidden="true"
-          />
-
-          <div className="relative flex flex-col items-center">
-            <div className="w-20 h-20 rounded-3xl bg-white/95 shadow-lg flex items-center justify-center overflow-hidden mb-4 border-2 border-white/60">
-              {cliente.logoUrl && !logoError ? (
-                <img
-                  src={cliente.logoUrl}
-                  alt={`Logo de ${cliente.nombre}`}
-                  className="w-full h-full object-cover"
-                  onError={() => setLogoError(true)}
-                />
-              ) : (
-                <span className="text-4xl select-none" role="img" aria-label="Logo">
-                  {cliente.logoEmoji || '🍽️'}
-                </span>
-              )}
-            </div>
-
-            <span className="inline-block px-3 py-1 rounded-full text-[11px] font-extrabold uppercase tracking-widest bg-black/15 backdrop-blur-xs mb-2">
-              Menú Digital Oficial
-            </span>
-
-            <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight leading-tight">
-              {cliente.nombre}
-            </h1>
-
-            {cliente.subtitulo && (
-              <p className="mt-1.5 text-xs sm:text-sm opacity-90 max-w-md leading-relaxed">
-                {cliente.subtitulo}
-              </p>
+            className="w-20 h-20 mx-auto mb-3 rounded-2xl bg-white text-black flex items-center justify-center overflow-hidden border-2"
+            style={{ borderColor: bwMode ? '#000000' : '#ffffff' }}
+          >
+            {cliente.logoUrl && !logoError ? (
+              <img
+                src={cliente.logoUrl}
+                alt={cliente.nombre}
+                onError={() => setLogoError(true)}
+                className={`w-full h-full object-cover ${bwMode ? 'grayscale contrast-125' : ''}`}
+              />
+            ) : (
+              <span className="text-4xl">{cliente.logoEmoji || '🍽️'}</span>
             )}
           </div>
+
+          <p className="text-xs font-extrabold uppercase tracking-widest opacity-90">
+            Menú Digital Oficial
+          </p>
+          <h1 className="mt-1 text-2xl sm:text-3xl font-extrabold leading-tight">
+            {cliente.nombre}
+          </h1>
+          {cliente.subtitulo && (
+            <p className="mt-1.5 text-sm opacity-90 max-w-md mx-auto leading-snug">
+              {cliente.subtitulo}
+            </p>
+          )}
         </div>
 
-        {/* Cuerpo central del póster */}
+        {/* Cuerpo QR */}
         <div className="px-6 sm:px-10 py-8 text-center flex flex-col items-center">
-          <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight max-w-md leading-snug">
+          <h2 className="text-xl sm:text-2xl font-extrabold text-black leading-snug">
             Escanea nuestro menú actualizado 2027
           </h2>
-          <p className="mt-1.5 text-sm text-slate-500 max-w-sm">
-            Apunta la cámara de tu celular al código QR para ver precios al día y pedir sin esperas.
+          <p className="mt-1 text-sm text-slate-700 max-w-sm">
+            Abre la cámara de tu celular y apunta al código QR para ver nuestros precios al día y pedir por WhatsApp.
           </p>
 
-          {/* Marco del Código QR */}
-          <div className="mt-6 p-5 rounded-3xl bg-white border-2 border-brand shadow-md inline-flex flex-col items-center">
+          <div
+            className="mt-6 p-5 rounded-3xl bg-white border-4 inline-flex flex-col items-center"
+            style={{ borderColor: brandHex }}
+          >
             <canvas
               ref={canvasRef}
-              className="w-64 h-64 sm:w-72 sm:h-72 rounded-xl"
-              aria-label={`Código QR hacia el menú de ${cliente.nombre}`}
+              className="w-64 h-64 sm:w-72 sm:h-72"
+              aria-label={`Código QR de ${cliente.nombre}`}
             />
-            <span className="mt-2 text-[11px] font-bold uppercase tracking-widest text-brand">
-              Escaneo directo · Sin instalar apps
-            </span>
           </div>
 
-          {/* Pasos rápidos */}
-          <div className="mt-7 w-full grid grid-cols-3 gap-3 text-center">
-            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
-              <div className="w-8 h-8 mx-auto mb-1.5 rounded-xl bg-brand-soft text-brand flex items-center justify-center font-extrabold text-xs">
-                <Smartphone className="w-4 h-4" />
-              </div>
-              <p className="text-xs font-bold text-slate-800">1. Escanea el QR</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Con tu cámara</p>
-            </div>
+          {/* URL escrita claramente debajo del QR */}
+          <div className="mt-4 px-4 py-2 rounded-xl bg-slate-100 border border-slate-300">
+            <p className="text-xs font-bold uppercase tracking-wider text-slate-600">
+              O ingresa directamente en tu navegador:
+            </p>
+            <p className="text-sm sm:text-base font-mono font-extrabold text-black break-all mt-0.5">
+              {cleanMenuUrl}
+            </p>
+          </div>
 
-            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
-              <div className="w-8 h-8 mx-auto mb-1.5 rounded-xl bg-brand-soft text-brand flex items-center justify-center font-extrabold text-xs">
-                2
-              </div>
-              <p className="text-xs font-bold text-slate-800">2. Arma tu pedido</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Precios en vivo</p>
+          <div className="mt-6 w-full grid grid-cols-3 gap-2.5 text-center text-xs">
+            <div className="p-3 rounded-xl border border-slate-300">
+              <p className="font-extrabold text-black">1. Escanea</p>
+              <p className="text-slate-600 mt-0.5">Con tu cámara</p>
             </div>
-
-            <div className="p-3 rounded-2xl bg-slate-50 border border-slate-200/80">
-              <div className="w-8 h-8 mx-auto mb-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 flex items-center justify-center font-extrabold text-xs">
-                <MessageCircle className="w-4 h-4" />
-              </div>
-              <p className="text-xs font-bold text-slate-800">3. Envía a WhatsApp</p>
-              <p className="text-[11px] text-slate-500 mt-0.5">Atención directa</p>
+            <div className="p-3 rounded-xl border border-slate-300">
+              <p className="font-extrabold text-black">2. Elige</p>
+              <p className="text-slate-600 mt-0.5">Precios claros COP</p>
+            </div>
+            <div className="p-3 rounded-xl border border-slate-300">
+              <p className="font-extrabold text-black">3. Pide</p>
+              <p className="text-slate-600 mt-0.5">Directo a WhatsApp</p>
             </div>
           </div>
 
-          {/* Pie informativo del póster */}
-          <div className="mt-7 pt-5 border-t border-slate-200 w-full flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-500">
-            <div className="inline-flex items-center gap-1.5 font-semibold text-slate-700">
-              {cliente.ciudad && (
-                <>
-                  <MapPin className="w-3.5 h-3.5 text-brand" />
-                  <span>{cliente.ciudad}</span>
-                </>
-              )}
+          {(cliente.direccionFisica || cliente.ciudad) && (
+            <div className="mt-6 pt-4 border-t border-slate-200 w-full flex items-center justify-center gap-1.5 text-xs font-bold text-slate-700">
+              <MapPin className="w-3.5 h-3.5" />
+              <span>{[cliente.direccionFisica, cliente.ciudad].filter(Boolean).join(' · ')}</span>
             </div>
-
-            <p className="font-mono text-[11px] text-slate-400 break-all">{cleanMenuUrl}</p>
-          </div>
+          )}
         </div>
       </main>
     </div>

@@ -1,42 +1,19 @@
-# CartaQR 2027 — Menú Digital Multi-Cliente (Cloudflare Pages + KV)
+# CartaQR 2027 — V2 Blindada (Cloudflare Pages + D1)
 
-Aplicación web multi-cliente construida con **React + Vite + Tailwind CSS + Cloudflare Pages Functions + Cloudflare KV (`MENUS_KV`)**. Permite a negocios locales (cafeterías, restaurantes, comidas rápidas, barberías y tiendas) ofrecer un catálogo móvil con QR, pedidos estructurados a **WhatsApp** y un **Mini-Panel de Dueño en Tiempo Real** protegido por PIN para actualizar precios 2027 desde el celular.
+Plataforma multi-cliente para restaurantes, cafeterías y comercios en Colombia: **Carta digital rápida + Carta física imprimible sincronizada + Pedidos por WhatsApp con llave Bre-B / Nequi**.
 
----
+## Arquitectura V2
 
-## 🔗 Rutas Principales
+- **Frontend:** React + Vite + Tailwind CSS (sin `backdrop-filter`, compatible con Android gama baja >= 320px, botones >= 48px, 2 layouts × 3 estilos).
+- **Base de datos:** Cloudflare D1 (`carta_qr_db`, binding `DB`) con esquema en [`schema.sql`](./schema.sql) (`clients`, `login_attempts`, `audit_logs`).
+- **Ahorro de cuota:** [`public/_routes.json`](./public/_routes.json) enruta únicamente `/api/*` a Pages Functions; todo el tráfico estático es ilimitado y gratuito.
+- **Seguridad:** Web Crypto API (`SHA-256` + `pin_salt` + `SESSION_SECRET`), sesiones `HMAC-SHA256` en cookies `HttpOnly; Secure; SameSite=Lax`, bloqueo de 15 min tras 5 intentos fallidos y control optimista de versiones (`expectedVersion` → HTTP `409`).
 
-- **Menú público mobile-first:** `/?c=demo-cafe`
-- **Póster QR listo para imprimir (PNG + PDF):** `/?c=demo-cafe&qr=1`
-- **Panel de dueño en tiempo real (PIN `2027`):** `/?c=demo-cafe&admin=1`
-- **API Serverless (Pages Functions + KV):**
-  - `GET /api/menu?c=<slug>` — Lee `client:<slug>` desde `MENUS_KV` con respaldo automático a [`src/data/seedClientes.js`](./src/data/seedClientes.js).
-  - `POST /api/menu?c=<slug>` — Valida `{ pin, data }` contra `pinAdmin` (`HTTP 401` si no coincide) y persiste el catálogo actualizado en `MENUS_KV`.
+## Rutas
 
----
-
-## 🚀 Desarrollo y Despliegue en Cloudflare Pages
-
-```bash
-# Instalar dependencias
-npm install
-
-# Compilar build de producción
-npm run build
-
-# Probar localmente con Cloudflare Pages Functions + KV local
-npx wrangler pages dev dist --kv MENUS_KV
-
-# Desplegar a Cloudflare Pages en producción
-npx wrangler pages deploy dist --project-name carta-qr-2027
-```
-
----
-
-## 🛠️ Cómo añadir un nuevo cliente
-
-1. Agrega el cliente inicial en [`src/data/seedClientes.js`](./src/data/seedClientes.js) con su `slug`, `pinAdmin` (4 dígitos), `whatsapp` (`57300...`), `colorPrimario` y arreglo `productos`, **o** publícalo directamente en `MENUS_KV` bajo la clave `client:<slug>`.
-2. Comparte con el dueño sus 3 enlaces:
-   - Menú público: `https://<tu-dominio>.pages.dev/?c=<slug>`
-   - Póster QR: `https://<tu-dominio>.pages.dev/?c=<slug>&qr=1`
-   - Panel Admin: `https://<tu-dominio>.pages.dev/?c=<slug>&admin=1`
+- `/` — Landing de ventas con acceso a demos en vivo
+- `/<slug>` — Catálogo público y checkout colombiano por WhatsApp
+- `/<slug>/carta` — Carta física imprimible Carta/A4 sincronizada (Color / B&N)
+- `/<slug>/qr` — Póster QR imprimible y descargable en PNG (Color / B&N)
+- `/<slug>/admin` — Panel de dueño con edición en borrador (PIN demos: `202700`)
+- `/master` — Panel Maestro (altas, Kill-Switch, reset PIN y respaldos JSON)

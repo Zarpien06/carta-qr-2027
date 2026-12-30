@@ -1,363 +1,422 @@
-export const DEFAULT_CLIENTE_SLUG = 'demo-cafe';
-export const DEFAULT_ADMIN_PIN = '2027';
+export const DEFAULT_DEMO_SLUG = 'demo-burger';
 
-/**
- * Catálogo semilla de respaldo para Cloudflare KV (`MENUS_KV`) y modo local.
- * Cada entrada se almacena en KV bajo la clave `client:<slug>`.
- */
 export const SEED_CLIENTES = {
-  'demo-cafe': {
-    slug: 'demo-cafe',
-    pinAdmin: '2027',
-    nombre: 'Origen Café & Brunch',
-    subtitulo: 'Café de especialidad colombiano, brunch artesanal y repostería recién horneada.',
-    whatsapp: '573001234567',
-    ciudad: 'Medellín, Colombia',
-    horario: 'Lun a Dom · 7:30 AM – 8:30 PM',
-    abierto: true,
-    moneda: 'COP',
-    colorPrimario: '#D97706',
-    logoEmoji: '☕',
-    logoUrl: '',
-    productos: [
-      {
-        id: 'demo-cafe--latte-vainilla',
-        categoria: 'Cafés Especiales',
-        nombre: 'Latte Artesanal Vainilla',
-        descripcion:
-          'Espresso doble de origen Huila con leche cremosa vaporizada y extracto natural de vainilla.',
-        precio: 11500,
-        imagen_url:
-          'https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: true,
-      },
-      {
-        id: 'demo-cafe--cold-brew-naranja',
-        categoria: 'Cafés Especiales',
-        nombre: 'Cold Brew Naranja & Panela',
-        descripcion:
-          'Infusión en frío por 18 horas con notas cítricas, hielo cristalino y toque de panela orgánica.',
-        precio: 13000,
-        imagen_url:
-          'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: false,
-      },
-      {
-        id: 'demo-cafe--tostada-aguacate',
-        categoria: 'Brunch & Salados',
-        nombre: 'Tostada de Aguacate & Huevo Poché',
-        descripcion:
-          'Pan masa madre tostado, aguacate Hass cremoso, huevo poché, tomates cherry confitados y semillas.',
-        precio: 24500,
-        imagen_url:
-          'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: true,
-      },
-      {
-        id: 'demo-cafe--sandwich-pastrami',
-        categoria: 'Brunch & Salados',
-        nombre: 'Sándwich Pastrami & Queso Paipa',
-        descripcion:
-          'Pastrami ahumado artesanal, queso Paipa fundido, cebolla caramelizada y mostaza antigua en ciabatta.',
-        precio: 28900,
-        imagen_url:
-          'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: false,
-      },
-      {
-        id: 'demo-cafe--croissant-almendras',
-        categoria: 'Repostería',
-        nombre: 'Croissant Francés de Almendras',
-        descripcion:
-          'Hojaldre 100% mantequilla relleno de crema frangipane artesanal y láminas tostadas de almendra.',
-        precio: 12500,
-        imagen_url:
-          'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: true,
-      },
-      {
-        id: 'demo-cafe--cheesecake-maracuya',
-        categoria: 'Repostería',
-        nombre: 'Cheesecake Cremoso de Maracuyá',
-        descripcion:
-          'Base crocante de galleta con crema suave de queso y reducción natural de maracuyá fresco.',
-        precio: 15500,
-        imagen_url: '',
-        disponible: true,
-        destacado: false,
-      },
-      {
-        id: 'demo-cafe--roll-canela',
-        categoria: 'Repostería',
-        nombre: 'Roll de Canela Glaseado',
-        descripcion:
-          'Masa suave horneada al momento con canela Ceilán, nueces pecanas y frosting de queso crema.',
-        precio: 11900,
-        imagen_url:
-          'https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=600&q=80',
-        disponible: false,
-        destacado: false,
-      },
-      {
-        id: 'demo-cafe--matcha-helado',
-        categoria: 'Bebidas Frías',
-        nombre: 'Matcha Ceremonial Helado',
-        descripcion:
-          'Té verde matcha japonés grado ceremonial batido al momento con leche de almendras o deslactosada.',
-        precio: 14900,
-        imagen_url:
-          'https://images.unsplash.com/photo-1515823662972-da6a2e4d3002?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: false,
-      },
-    ],
-  },
-
-  'smash-lab': {
-    slug: 'smash-lab',
-    pinAdmin: '2027',
-    nombre: 'Smash Lab Burgers',
-    subtitulo: 'Smash burgers 100% angus certificado, papas rústicas y malteadas artesanales.',
-    whatsapp: '573109876543',
+  'demo-burger': {
+    slug: 'demo-burger',
+    nombre: 'Brutal Smash Bogotá',
+    subtitulo:
+      'Hamburguesas smash 100% pecho y morrillo de res madurada, pan papa artesanal y papas crocantes.',
+    whatsapp: '573104567890',
     ciudad: 'Bogotá, Colombia',
-    horario: 'Mar a Dom · 12:00 PM – 11:00 PM',
-    abierto: true,
-    moneda: 'COP',
-    colorPrimario: '#E11D48',
+    direccionFisica: 'Cra. 13 # 85-24, Chapinero Norte',
+    horarioTexto: 'Lun a Dom · 11:30 AM – 10:30 PM',
+    horaApertura: '08:00',
+    horaCierre: '23:30',
+    pausarPedidosHoy: false,
+    mensajePausa:
+      'En este momento tenemos alta demanda en cocina. Reanudamos pedidos por WhatsApp en 20 minutos.',
+    layout: 'tarjetas',
+    estilo: 'urbano',
+    colorPrimario: '#EA580C',
     logoEmoji: '🍔',
     logoUrl: '',
+    bannerUrl: '',
+    modoOperacion: 'whatsapp',
+    moneda: 'COP',
+    pagos: {
+      aceptaEfectivo: true,
+      aceptaTransferencia: true,
+      llaveBreB: '@brutalsmash2027',
+      etiquetaLlave: 'Llave Bre-B / Nequi',
+      titularCuenta: 'Brutal Smash Bogotá SAS',
+    },
+    zonasDomicilio: [
+      {
+        id: 'bog-chapinero',
+        nombre: 'Chapinero / Zona T / Chicó',
+        precio: 5000,
+        pedidoMinimo: 24000,
+      },
+      {
+        id: 'bog-usaquen',
+        nombre: 'Usaquén / Cedritos / Santa Bárbara',
+        precio: 7500,
+        pedidoMinimo: 32000,
+      },
+      {
+        id: 'bog-teusaquillo',
+        nombre: 'Teusaquillo / Galerías / Salitre',
+        precio: 6500,
+        pedidoMinimo: 28000,
+      },
+    ],
     productos: [
       {
-        id: 'smash-lab--doble-truffle',
+        id: 'burger-doble-clasica',
         categoria: 'Smash Burgers',
-        nombre: 'Doble Truffle Smash',
+        nombre: 'Doble Brutal Cheese & Tocineta',
         descripcion:
-          'Doble carne smash 90g en costra dorada, doble cheddar americano, mayo de trufa negra y cebolla crispy en brioche.',
-        precio: 32900,
+          'Doble carne smash 90g con costra caramelizada, doble queso cheddar americano, tocineta ahumada al manzano, pepinillos de la casa y salsa Brutal en pan de papa.',
+        precio: 28500,
         imagen_url:
-          'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=600&q=80',
+          'https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=640&q=80',
         disponible: true,
         destacado: true,
+        gruposOpciones: [
+          {
+            nombre: 'Término de la carne',
+            obligatorio: true,
+            min: 1,
+            max: 1,
+            opciones: [
+              { nombre: 'Jugosa con costra (recomendado)', precio: 0 },
+              { nombre: 'Bien asada', precio: 0 },
+            ],
+          },
+          {
+            nombre: 'Elige bebida o combo',
+            obligatorio: true,
+            min: 1,
+            max: 1,
+            opciones: [
+              { nombre: 'Solo hamburguesa', precio: 0 },
+              { nombre: 'Combo Papas Rústicas + Coca-Cola Original 400ml', precio: 8500 },
+              { nombre: 'Combo Papas Rústicas + Coca-Cola Sin Azúcar 400ml', precio: 8500 },
+              { nombre: 'Combo Papas Rústicas + Quatro Toronja 400ml', precio: 8500 },
+            ],
+          },
+          {
+            nombre: 'Adiciones (opcional, máx. 3)',
+            obligatorio: false,
+            min: 0,
+            max: 3,
+            opciones: [
+              { nombre: 'Carne Smash Extra 90g + Cheddar', precio: 7500 },
+              { nombre: 'Porción Extra Tocineta Ahumada', precio: 4500 },
+              { nombre: 'Cebolla Crispy Dorada', precio: 2500 },
+              { nombre: 'Huevo Frito Campesino', precio: 3000 },
+            ],
+          },
+        ],
       },
       {
-        id: 'smash-lab--oklahoma-bacon',
+        id: 'burger-oklahoma-onion',
         categoria: 'Smash Burgers',
-        nombre: 'Oklahoma Bacon Melt',
+        nombre: 'Oklahoma Onion Melt',
         descripcion:
-          'Doble carne aplastada con cebolla blanca finamente laminada, tocineta ahumada crocante y salsa secreta Lab.',
-        precio: 30500,
+          'Doble carne aplastada sobre cama generosa de cebolla blanca finamente laminada a la plancha, triple queso americano y mostaza suave.',
+        precio: 26500,
         imagen_url:
-          'https://images.unsplash.com/photo-1553979459-d2229ba7433b?auto=format&fit=crop&w=600&q=80',
+          'https://images.unsplash.com/photo-1553979459-d2229ba7433b?auto=format&fit=crop&w=640&q=80',
         disponible: true,
         destacado: true,
+        gruposOpciones: [
+          {
+            nombre: 'Elige bebida o combo',
+            obligatorio: true,
+            min: 1,
+            max: 1,
+            opciones: [
+              { nombre: 'Solo hamburguesa', precio: 0 },
+              { nombre: 'Combo Papas Francesas + Gaseosa 400ml', precio: 8500 },
+              { nombre: 'Combo Papas + Limonada Natural', precio: 10000 },
+            ],
+          },
+          {
+            nombre: 'Salsas aparte (máx. 2)',
+            obligatorio: false,
+            min: 0,
+            max: 2,
+            opciones: [
+              { nombre: 'Salsa Brutal Ahumada', precio: 0 },
+              { nombre: 'Mayonesa de Ajo Rostizado', precio: 1500 },
+              { nombre: 'Miel Picante (Hot Honey)', precio: 2000 },
+            ],
+          },
+        ],
       },
       {
-        id: 'smash-lab--crispy-chicken',
-        categoria: 'Smash Burgers',
-        nombre: 'Crispy Chicken Hot Honey',
+        id: 'burger-crispy-chicken',
+        categoria: 'Pollo & Sandwiches',
+        nombre: 'Crispy Chicken Miel Picante',
         descripcion:
-          'Pechuga crujiente marinada 24h en buttermilk, pepinillos artesanales, coleslaw y miel picante.',
-        precio: 27900,
+          'Contramuslo crocante marinado 24h en suero costeño y especias, ensalada coleslaw fresca, pepinillos y toque de miel de chiles.',
+        precio: 25000,
         imagen_url:
-          'https://images.unsplash.com/photo-1606755962773-d324e0a13086?auto=format&fit=crop&w=600&q=80',
+          'https://images.unsplash.com/photo-1606755962773-d324e0a13086?auto=format&fit=crop&w=640&q=80',
         disponible: true,
         destacado: false,
+        gruposOpciones: [
+          {
+            nombre: 'Nivel de picante',
+            obligatorio: true,
+            min: 1,
+            max: 1,
+            opciones: [
+              { nombre: 'Suave dulce (apto para todos)', precio: 0 },
+              { nombre: 'Picante medio', precio: 0 },
+              { nombre: 'Sin picante (miel clásica)', precio: 0 },
+            ],
+          },
+          {
+            nombre: 'Elige bebida o combo',
+            obligatorio: true,
+            min: 1,
+            max: 1,
+            opciones: [
+              { nombre: 'Solo sándwich', precio: 0 },
+              { nombre: 'Combo Papas + Bebida 400ml', precio: 8500 },
+            ],
+          },
+        ],
       },
       {
-        id: 'smash-lab--papas-pulled-pork',
-        categoria: 'Para Compartir',
-        nombre: 'Papas Bravas con Pulled Pork',
+        id: 'papas-cargadas-cerdo',
+        categoria: 'Acompañamientos',
+        nombre: 'Papas Bravas con Cerdo Ahumado',
         descripcion:
-          'Papas rústicas con piel, cerdo desmechado ahumado 8 horas, queso cheddar fundido y jalapeños.',
-        precio: 22900,
+          'Canasta de papas rústicas con cáscara, bondiola desmechada ahumada 8 horas, salsa de queso cheddar, pico de gallo y sour cream.',
+        precio: 22000,
         imagen_url:
-          'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=600&q=80',
+          'https://images.unsplash.com/photo-1573080496219-bb080dd4f877?auto=format&fit=crop&w=640&q=80',
         disponible: true,
         destacado: true,
+        gruposOpciones: [],
       },
       {
-        id: 'smash-lab--aros-panko',
-        categoria: 'Para Compartir',
-        nombre: 'Aros de Cebolla Panko',
+        id: 'deditos-queso-costeno',
+        categoria: 'Acompañamientos',
+        nombre: 'Tequeños de Queso Costeño (5 uds)',
         descripcion:
-          'Aros extra crocantes en apanado japonés panko acompañados de dip BBQ bourbon.',
-        precio: 15900,
+          'Bastones crocantes rellenos de queso costeño semiduro acompañados de reducción artesanal de guayaba agria.',
+        precio: 14500,
         imagen_url: '',
         disponible: true,
         destacado: false,
+        gruposOpciones: [],
       },
       {
-        id: 'smash-lab--shake-oreo',
+        id: 'malteada-oreo-salted',
         categoria: 'Malteadas & Bebidas',
-        nombre: 'Shake Oreo & Caramelo Salado',
+        nombre: 'Malteada Oreo & Caramelo Salado',
         descripcion:
-          'Helado artesanal de vainilla batido con galleta Oreo triturada, crema chantilly y caramelo salado.',
-        precio: 16500,
+          'Helado cremoso de vainilla batido con galleta Oreo triturada, chantilly natural y salsa de arequipe con sal marina.',
+        precio: 15500,
         imagen_url:
-          'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=600&q=80',
+          'https://images.unsplash.com/photo-1572490122747-3968b75cc699?auto=format&fit=crop&w=640&q=80',
         disponible: true,
         destacado: false,
+        gruposOpciones: [],
       },
       {
-        id: 'smash-lab--limonada-cereza',
+        id: 'limonada-cereza-hierbabuena',
         categoria: 'Malteadas & Bebidas',
-        nombre: 'Limonada de Cereza Natural',
-        descripcion: 'Cerezas naturales maceradas con zumo de limón Tahití recién exprimido y soda.',
-        precio: 10900,
+        nombre: 'Limonada Frappé de Cereza',
+        descripcion:
+          'Preparada al instante con zumo de limón Tahití recién exprimido y cerezas naturales.',
+        precio: 9500,
         imagen_url:
-          'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=600&q=80',
+          'https://images.unsplash.com/photo-1513558161293-cdaf765ed2fd?auto=format&fit=crop&w=640&q=80',
         disponible: true,
         destacado: false,
+        gruposOpciones: [],
       },
       {
-        id: 'smash-lab--cookie-skillet',
+        id: 'brownie-helado-fundido',
         categoria: 'Postres',
-        nombre: 'Cookie Skillet Tibia',
+        nombre: 'Cookie Skillet de Chocolate 70%',
         descripcion:
-          'Galleta recién horneada con chips de chocolate belga 70% y bola de helado de vainilla.',
-        precio: 17500,
+          'Galleta tibia horneada al momento con trozos de chocolate tumaco 70% y bola de helado artesanal.',
+        precio: 16000,
         imagen_url:
-          'https://images.unsplash.com/photo-1499636136210-6f4ee9155583e?auto=format&fit=crop&w=600&q=80',
+          'https://images.unsplash.com/photo-1499636136210-6f4ee915583e?auto=format&fit=crop&w=640&q=80',
         disponible: false,
         destacado: false,
+        gruposOpciones: [],
       },
     ],
   },
 
-  'distrito-barber': {
-    slug: 'distrito-barber',
-    pinAdmin: '2027',
-    nombre: 'Distrito Barber & Grooming',
-    subtitulo: 'Cortes de autor, ritual de barba con toalla caliente y productos premium de cuidado masculino.',
-    whatsapp: '573204567890',
-    ciudad: 'Cali, Colombia',
-    horario: 'Lun a Sáb · 9:00 AM – 8:00 PM',
-    abierto: true,
-    moneda: 'COP',
-    colorPrimario: '#0F766E',
-    logoEmoji: '💈',
+  'demo-cafe': {
+    slug: 'demo-cafe',
+    nombre: 'Origen Café & Panadería Artesanal',
+    subtitulo:
+      'Café de especialidad cultivado en el Huila, panadería de masa madre horneada cada mañana y desayunos.',
+    whatsapp: '573001234567',
+    ciudad: 'Medellín, Colombia',
+    direccionFisica: 'Calle 10A # 37-18, El Poblado',
+    horarioTexto: 'Lun a Dom · 7:00 AM – 8:30 PM',
+    horaApertura: '07:00',
+    horaCierre: '21:30',
+    pausarPedidosHoy: false,
+    mensajePausa: 'Estamos horneando una nueva tanda. Pronto habilitamos pedidos a domicilio.',
+    layout: 'lista',
+    estilo: 'editorial',
+    colorPrimario: '#9A3412',
+    logoEmoji: '☕',
     logoUrl: '',
+    bannerUrl: '',
+    modoOperacion: 'whatsapp',
+    moneda: 'COP',
+    pagos: {
+      aceptaEfectivo: true,
+      aceptaTransferencia: true,
+      llaveBreB: '3001234567',
+      etiquetaLlave: 'Llave Bre-B / Nequi / Daviplata',
+      titularCuenta: 'Origen Café Especial SAS',
+    },
+    zonasDomicilio: [
+      {
+        id: 'med-poblado',
+        nombre: 'El Poblado / Provenza / Manila',
+        precio: 4500,
+        pedidoMinimo: 20000,
+      },
+      {
+        id: 'med-laureles',
+        nombre: 'Laureles / Estadio / Conquistadores',
+        precio: 7000,
+        pedidoMinimo: 28000,
+      },
+    ],
     productos: [
       {
-        id: 'distrito-barber--corte-ejecutivo',
-        categoria: 'Servicios Estrella',
-        nombre: 'Corte Ejecutivo + Lavado Spa',
+        id: 'cafe-latte-huila',
+        categoria: 'Cafés de Especialidad',
+        nombre: 'Latte Artesanal Doble Carga (10 oz)',
         descripcion:
-          'Asesoría de visagismo, corte degradado o clásico a tijera, lavado capilar revitalizante y styling con pomada.',
-        precio: 38000,
-        imagen_url:
-          'https://images.unsplash.com/photo-1599351431202-1e0f0137899a?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: true,
-      },
-      {
-        id: 'distrito-barber--combo-distrito',
-        categoria: 'Servicios Estrella',
-        nombre: 'Combo Distrito (Corte + Ritual Barba)',
-        descripcion:
-          'Servicio completo de corte + perfilado de barba con navaja libre, ozonoterapia, toalla caliente y aceites esenciales.',
-        precio: 58000,
-        imagen_url:
-          'https://images.unsplash.com/photo-1503951914875-452162b0f3f1?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: true,
-      },
-      {
-        id: 'distrito-barber--ritual-barba',
-        categoria: 'Barba & Rostro',
-        nombre: 'Ritual de Barba Clásico',
-        descripcion:
-          'Diseño geométrico de barba, espuma tibia, toalla aromática, hidratación profunda y aftershave refrescante.',
-        precio: 28000,
-        imagen_url:
-          'https://images.unsplash.com/photo-1621605815971-fbc98d665033?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: false,
-      },
-      {
-        id: 'distrito-barber--limpieza-facial',
-        categoria: 'Barba & Rostro',
-        nombre: 'Limpieza Facial Carbón Activo',
-        descripcion:
-          'Exfoliación ultrasónica, mascarilla black detox de carbón activado y parche descongestivo de contorno de ojos.',
-        precio: 32000,
-        imagen_url: '',
-        disponible: true,
-        destacado: false,
-      },
-      {
-        id: 'distrito-barber--pomada-mate',
-        categoria: 'Tienda Grooming',
-        nombre: 'Pomada Mate Fijación Fuerte 120g',
-        descripcion:
-          'Acabado natural sin brillo, base agua fácil de retirar, aroma madera de sándalo y bergamota.',
-        precio: 42000,
-        imagen_url:
-          'https://images.unsplash.com/photo-1626808642875-0aa545482dfb?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: true,
-      },
-      {
-        id: 'distrito-barber--aceite-barba',
-        categoria: 'Tienda Grooming',
-        nombre: 'Aceite Orgánico para Barba 30ml',
-        descripcion:
-          'Blend de jojoba, argán marroquí y vitamina E que hidrata la piel y suaviza el vello sin sensación grasa.',
-        precio: 36000,
-        imagen_url:
-          'https://images.unsplash.com/photo-1608248597279-f99d160bfcbc?auto=format&fit=crop&w=600&q=80',
-        disponible: true,
-        destacado: false,
-      },
-      {
-        id: 'distrito-barber--polvo-texturizador',
-        categoria: 'Tienda Grooming',
-        nombre: 'Polvo Texturizador Volumen Instantáneo',
-        descripcion: 'Efecto volumen mate inmediato con control flexible durante todo el día.',
-        precio: 39000,
-        imagen_url: '',
-        disponible: false,
-        destacado: false,
-      },
-      {
-        id: 'distrito-barber--cerveza-club',
-        categoria: 'Bebidas Cortesía & Bar',
-        nombre: 'Cerveza Artesanal Club Dorada',
-        descripcion: 'Servida bien fría en vaso escarchado para acompañar tu turno o llevar.',
+          'Doble espresso de tueste medio con notas a panela y cacao, texturizado con leche cremosa.',
         precio: 9500,
         imagen_url:
-          'https://images.unsplash.com/photo-1535958636474-b021ee887b13?auto=format&fit=crop&w=600&q=80',
+          'https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?auto=format&fit=crop&w=640&q=80',
+        disponible: true,
+        destacado: true,
+        gruposOpciones: [
+          {
+            nombre: 'Elige tipo de leche',
+            obligatorio: true,
+            min: 1,
+            max: 1,
+            opciones: [
+              { nombre: 'Leche entera fresca', precio: 0 },
+              { nombre: 'Leche deslactosada', precio: 0 },
+              { nombre: 'Bebida de almendras o avena', precio: 2500 },
+            ],
+          },
+          {
+            nombre: 'Toque adicional (opcional)',
+            obligatorio: false,
+            min: 0,
+            max: 2,
+            opciones: [
+              { nombre: 'Sirope natural de vainilla', precio: 1500 },
+              { nombre: 'Shot extra de espresso', precio: 2500 },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'cafe-filtrado-v60',
+        categoria: 'Cafés de Especialidad',
+        nombre: 'Filtrado V60 Geisha / Bourbon Rosado',
+        descripcion:
+          'Extracción limpia preparada en mesa que resalta notas florales, frutos amarillos y acidez brillante.',
+        precio: 12500,
+        imagen_url: '',
+        disponible: true,
+        destacado: true,
+        gruposOpciones: [],
+      },
+      {
+        id: 'cafe-cold-brew-naranja',
+        categoria: 'Bebidas Frías',
+        nombre: 'Cold Brew Naranja & Romero',
+        descripcion:
+          'Maceración en frío durante 18 horas servida sobre hielo cristalino, rodaja de naranja dulce y romero fresco.',
+        precio: 11900,
+        imagen_url:
+          'https://images.unsplash.com/photo-1461023058943-07fcbe16d735?auto=format&fit=crop&w=640&q=80',
         disponible: true,
         destacado: false,
+        gruposOpciones: [],
+      },
+      {
+        id: 'brunch-huevos-benedictinos',
+        categoria: 'Desayunos & Brunch',
+        nombre: 'Tostada en Masa Madre, Aguacate & Poché',
+        descripcion:
+          'Tajada gruesa de hogaza fermentada 36h, aguacate Hass machacado, dos huevos campesinos poché y tomates asados.',
+        precio: 23500,
+        imagen_url:
+          'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=640&q=80',
+        disponible: true,
+        destacado: true,
+        gruposOpciones: [
+          {
+            nombre: 'Adición para tu brunch (opcional)',
+            obligatorio: false,
+            min: 0,
+            max: 2,
+            opciones: [
+              { nombre: 'Tocineta artesanal crocante', precio: 5000 },
+              { nombre: 'Queso feta desmoronado', precio: 4500 },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'brunch-sandwich-queso-paipa',
+        categoria: 'Desayunos & Brunch',
+        nombre: 'Sándwich Caliente de Pastrami & Queso Paipa',
+        descripcion:
+          'Ciabatta rústica dorada en mantequilla con pastrami ahumado, queso Paipa D.O. fundido y cebolla caramelizada.',
+        precio: 26900,
+        imagen_url:
+          'https://images.unsplash.com/photo-1528735602780-2552fd46c7af?auto=format&fit=crop&w=640&q=80',
+        disponible: true,
+        destacado: false,
+        gruposOpciones: [],
+      },
+      {
+        id: 'pan-croissant-almendras',
+        categoria: 'Panadería & Repostería',
+        nombre: 'Croissant Francés de Almendras',
+        descripcion:
+          'Laminado 100% mantequilla relleno con crema frangipane tostada y azúcar pulverizada.',
+        precio: 10500,
+        imagen_url:
+          'https://images.unsplash.com/photo-1555507036-ab1f4038808a?auto=format&fit=crop&w=640&q=80',
+        disponible: true,
+        destacado: true,
+        gruposOpciones: [],
+      },
+      {
+        id: 'pan-almojabana-caliente',
+        categoria: 'Panadería & Repostería',
+        nombre: 'Canasta de Pandebonos & Almojábanas (4 uds)',
+        descripcion:
+          'Recién salidos del horno con cuajada fresca y queso costeño seleccionado.',
+        precio: 12000,
+        imagen_url: '',
+        disponible: true,
+        destacado: false,
+        gruposOpciones: [],
+      },
+      {
+        id: 'pan-roll-canela-pecanas',
+        categoria: 'Panadería & Repostería',
+        nombre: 'Roll de Canela Ceilán & Queso Crema',
+        descripcion:
+          'Rollo esponjoso horneado en bandeja pequeña con glaseado tibio de vainilla y nueces pecanas.',
+        precio: 11500,
+        imagen_url:
+          'https://images.unsplash.com/photo-1509365465985-25d11c17e812?auto=format&fit=crop&w=640&q=80',
+        disponible: false,
+        destacado: false,
+        gruposOpciones: [],
       },
     ],
   },
 };
-
-export function sanitizeSlug(rawSlug) {
-  const cleaned = String(rawSlug || '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9-_]/g, '');
-  return cleaned || DEFAULT_CLIENTE_SLUG;
-}
-
-export function getSeedCliente(rawSlug) {
-  const slug = sanitizeSlug(rawSlug);
-  const found = SEED_CLIENTES[slug] || SEED_CLIENTES[DEFAULT_CLIENTE_SLUG];
-  return JSON.parse(JSON.stringify(found));
-}
-
-export function stripAdminSecrets(clienteObj) {
-  if (!clienteObj || typeof clienteObj !== 'object') return null;
-  const copy = { ...clienteObj };
-  delete copy.pinAdmin;
-  return copy;
-}
 
 export default SEED_CLIENTES;
