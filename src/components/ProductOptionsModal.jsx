@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Link2, Minus, Plus, X } from 'lucide-react';
 import { formatCOP } from '../utils/colombia';
+import { useModalHistory } from '../hooks/useModalHistory';
 
 export function ProductOptionsModal({
   producto,
@@ -19,23 +20,13 @@ export function ProductOptionsModal({
   const [itemNote, setItemNote] = useState('');
   const [copiedLink, setCopiedLink] = useState(false);
 
+  const requestClose = useModalHistory(Boolean(producto), onClose);
+
   useEffect(() => {
     setSelections({});
     setQty(1);
     setItemNote('');
   }, [producto?.id]);
-
-  useEffect(() => {
-    if (!producto) return undefined;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [producto, onClose]);
 
   if (!producto) return null;
 
@@ -94,25 +85,25 @@ export function ProductOptionsModal({
   const handleAdd = () => {
     if (!canOrder || !producto.disponible || missingGroups.length > 0) return;
     onConfirmAdd(producto, selectedList, qty, itemNote);
-    onClose();
+    requestClose();
   };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/70"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center pt-[max(1.25rem,env(safe-area-inset-top))] sm:p-4 bg-black/75"
+      onClick={requestClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="w-full sm:max-w-lg max-h-[92vh] flex flex-col theme-card border theme-border overflow-hidden rounded-t-[20px] sm:rounded-[20px]"
+        className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col theme-card border theme-border overflow-hidden rounded-t-[20px] sm:rounded-[20px] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b theme-border">
+        <div className="sticky top-0 z-20 theme-card flex items-center justify-between gap-2 px-4 py-3 border-b theme-border shrink-0">
           <h2 className="h-display text-[17px] font-extrabold leading-tight truncate">
             {producto.nombre}
           </h2>
-          <div className="flex items-center gap-1.5 shrink-0">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={copyLink}
@@ -123,16 +114,16 @@ export function ProductOptionsModal({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               aria-label={t('close')}
-              className="w-10 h-10 r-card theme-muted flex items-center justify-center cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border-2 border-zinc-400 theme-muted flex items-center justify-center cursor-pointer shrink-0"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5 stroke-[2.5]" />
             </button>
           </div>
         </div>
 
-        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+        <div className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-4">
           {producto.imagen_url && (
             <img
               src={producto.imagen_url}
@@ -201,8 +192,12 @@ export function ProductOptionsModal({
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
                           <span
-                            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                              checked ? 'bg-brand border-brand' : 'theme-border'
+                            className={`w-5 h-5 ${
+                              g.max === 1 ? 'rounded-full' : 'rounded-md'
+                            } border-2 flex items-center justify-center shrink-0 transition ${
+                              checked
+                                ? 'bg-brand border-brand'
+                                : 'border-zinc-400 bg-transparent'
                             }`}
                           >
                             {checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
@@ -240,7 +235,7 @@ export function ProductOptionsModal({
         </div>
 
         {canOrder && (
-          <div className="px-4 py-3 border-t theme-border theme-muted space-y-2">
+          <div className="shrink-0 px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t theme-border theme-muted space-y-2">
             {missingGroups.length > 0 && producto.disponible && (
               <p className="text-[12px] font-bold text-amber-500">
                 {t('missing', { list: missingGroups.map((g) => g.nombre).join(', ') })}

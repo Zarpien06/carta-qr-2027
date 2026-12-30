@@ -77,8 +77,8 @@ export function AdminOwnerPanel({
   const handleLogin = async (e) => {
     e.preventDefault();
     const cleanPin = pinInput.trim();
-    if (cleanPin.length < 6) {
-      setAuthError('Ingresa tu PIN numérico de 6 dígitos.');
+    if (!cleanPin) {
+      setAuthError('Ingresa tu clave de acceso.');
       return;
     }
 
@@ -95,7 +95,7 @@ export function AdminOwnerPanel({
 
       const data = await res.json();
       if (!res.ok || !data?.ok) {
-        setAuthError(data?.error || 'PIN inválido.');
+        setAuthError(data?.error || 'Identificador o clave incorrectos.');
         return;
       }
 
@@ -361,7 +361,7 @@ export function AdminOwnerPanel({
     if (newPin.trim() !== '' && !/^\d{6,12}$/.test(newPin.trim())) {
       setStatusBanner({
         type: 'error',
-        text: 'El nuevo PIN debe ser numérico y tener mínimo 6 dígitos.',
+        text: 'La nueva clave es muy corta o contiene caracteres no numéricos.',
       });
       return;
     }
@@ -393,7 +393,7 @@ export function AdminOwnerPanel({
 
       if (res.status === 401) {
         setIsAuthenticated(false);
-        setAuthError('Tu sesión expiró. Ingresa nuevamente tu PIN.');
+        setAuthError('Tu sesión expiró. Ingresa nuevamente tu clave.');
         return;
       }
 
@@ -489,7 +489,7 @@ export function AdminOwnerPanel({
             </p>
             <h1 className="text-xl font-extrabold">{cliente?.nombre || slug}</h1>
             <p className="text-sm text-neutral-400">
-              Ingresa tu PIN de 6 dígitos para editar tu catálogo.
+              Ingresa tu clave de acceso para administrar tu catálogo.
             </p>
           </div>
 
@@ -499,7 +499,7 @@ export function AdminOwnerPanel({
                 htmlFor="pin-6"
                 className="block text-xs font-bold uppercase text-neutral-300 mb-1.5 text-center"
               >
-                PIN de 6 dígitos
+                Clave de acceso
               </label>
               <div className="relative">
                 <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 text-neutral-400" />
@@ -508,15 +508,14 @@ export function AdminOwnerPanel({
                   type="password"
                   inputMode="numeric"
                   autoComplete="current-password"
-                  maxLength={12}
                   autoFocus
                   value={pinInput}
                   onChange={(e) => {
                     setPinInput(e.target.value.replace(/[^\d]/g, ''));
                     if (authError) setAuthError('');
                   }}
-                  placeholder="••••••"
-                  className="tap-target w-full pl-11 pr-4 py-3 rounded-xl text-center text-2xl font-extrabold tracking-[0.35em] bg-[#111111] border border-[#333333] focus:outline-none focus:border-orange-500"
+                  placeholder="Ingresa tu clave"
+                  className="tap-target w-full pl-11 pr-4 py-3 rounded-xl text-center text-lg font-bold bg-[#111111] border border-[#333333] focus:outline-none focus:border-orange-500"
                 />
               </div>
               {authError && (
@@ -645,7 +644,7 @@ export function AdminOwnerPanel({
               { id: 'productos', label: `Productos (${draft.productos.length})` },
               { id: 'modalidades', label: 'Modalidades y Pagos' },
               { id: 'apariencia', label: 'Diseño y Negocio' },
-              { id: 'herramientas', label: 'PIN y Respaldo' },
+              { id: 'herramientas', label: 'Clave y Respaldo' },
             ].map((t) => (
               <button
                 key={t.id}
@@ -1665,20 +1664,19 @@ export function AdminOwnerPanel({
         {tab === 'herramientas' && (
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
             <div className="rounded-2xl bg-white border border-neutral-300 p-5 space-y-3">
-              <h2 className="text-lg font-extrabold">Cambiar PIN (mínimo 6 dígitos)</h2>
+              <h2 className="text-lg font-extrabold">Cambiar clave de acceso</h2>
               <p className="text-xs text-neutral-600">
-                Escribe un nuevo PIN numérico y pulsa &ldquo;Publicar cambios&rdquo; abajo.
+                Escribe una nueva clave numérica y pulsa &ldquo;Publicar cambios&rdquo; abajo.
               </p>
               <input
                 type="password"
                 inputMode="numeric"
-                maxLength={12}
                 value={newPin}
                 onChange={(e) => {
                   setNewPin(e.target.value.replace(/[^\d]/g, ''));
                   setIsDirty(true);
                 }}
-                placeholder="Dejar vacío para conservar PIN actual"
+                placeholder="Dejar vacío para conservar la clave actual"
                 className="h-11 w-full px-4 rounded-xl text-base font-extrabold bg-neutral-50 border border-neutral-300"
               />
             </div>

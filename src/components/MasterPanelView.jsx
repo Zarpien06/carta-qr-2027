@@ -29,7 +29,7 @@ export function MasterPanelView({ onNavigate }) {
   // Formulario nuevo comercio multi-tipo
   const [newSlug, setNewSlug] = useState('');
   const [newNombre, setNewNombre] = useState('');
-  const [newPin, setNewPin] = useState('202700');
+  const [newPin, setNewPin] = useState('');
   const [newCiudad, setNewCiudad] = useState('Bogotá, Colombia');
   const [newWhatsapp, setNewWhatsapp] = useState('');
   const [newLayout, setNewLayout] = useState('tarjetas');
@@ -205,7 +205,7 @@ export function MasterPanelView({ onNavigate }) {
     if (!/^\d{6,12}$/.test(resetPinValue.trim())) {
       setActionMessage({
         type: 'error',
-        text: 'El nuevo PIN debe tener al menos 6 dígitos numéricos.',
+        text: 'La nueva clave es muy corta o contiene caracteres no numéricos.',
       });
       return;
     }
@@ -219,10 +219,10 @@ export function MasterPanelView({ onNavigate }) {
     if (res.ok && data?.ok) {
       setResetTargetSlug('');
       setResetPinValue('');
-      setActionMessage({ type: 'success', text: `PIN de "${slug}" restablecido.` });
+      setActionMessage({ type: 'success', text: `Clave de "${slug}" restablecida.` });
       await fetchMasterData();
     } else {
-      setActionMessage({ type: 'error', text: data?.error || 'Error restableciendo PIN.' });
+      setActionMessage({ type: 'error', text: data?.error || 'Error restableciendo la clave.' });
     }
   };
 
@@ -299,7 +299,7 @@ export function MasterPanelView({ onNavigate }) {
                   setMasterKeyInput(e.target.value);
                   if (authError) setAuthError('');
                 }}
-                placeholder="••••••••••••••••"
+                placeholder="Ingresa tu clave"
                 className="h-12 w-full px-4 rounded-xl text-base font-bold bg-[#111111] border border-[#333333] focus:outline-none focus:border-orange-500"
               />
               {authError && <p className="mt-2 text-xs font-bold text-rose-400">{authError}</p>}
@@ -415,7 +415,7 @@ export function MasterPanelView({ onNavigate }) {
               required
               value={newPin}
               onChange={(e) => setNewPin(e.target.value.replace(/[^\d]/g, ''))}
-              placeholder="PIN 6 dígitos"
+              placeholder="Clave inicial (solo números)"
               className="h-11 px-3.5 rounded-xl text-sm bg-[#111111] border border-[#333333]"
             />
             <input
@@ -611,7 +611,7 @@ export function MasterPanelView({ onNavigate }) {
                       className="h-9 px-3 rounded-lg text-xs font-extrabold bg-[#262626] hover:bg-[#333333] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
-                      <span>PIN</span>
+                      <span>Clave</span>
                     </button>
 
                     <button
@@ -642,7 +642,7 @@ export function MasterPanelView({ onNavigate }) {
                       inputMode="numeric"
                       value={resetPinValue}
                       onChange={(e) => setResetPinValue(e.target.value.replace(/[^\d]/g, ''))}
-                      placeholder="Nuevo PIN (mín. 6 dígitos)"
+                      placeholder="Nueva clave"
                       className="h-10 px-3.5 rounded-xl text-sm font-bold bg-[#111111] border border-[#333333]"
                     />
                     <button
@@ -650,7 +650,7 @@ export function MasterPanelView({ onNavigate }) {
                       onClick={() => handleConfirmResetPin(c.slug)}
                       className="h-10 px-4 rounded-xl text-xs font-extrabold bg-emerald-600 text-white cursor-pointer"
                     >
-                      Guardar PIN
+                      Guardar clave
                     </button>
                   </div>
                 )}

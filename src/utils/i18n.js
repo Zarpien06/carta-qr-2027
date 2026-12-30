@@ -151,13 +151,14 @@ const ES = {
 
   // Ingresar (/ingresar)
   lg_title: 'Acceso para comercios',
-  lg_sub: 'Ingresa el identificador de tu negocio y tu PIN de 6 dígitos para administrar tu catálogo.',
+  lg_sub: 'Ingresa el identificador de tu negocio y tu clave de acceso para administrar tu catálogo.',
+  lg_pinPh: 'Ingresa tu clave',
   lg_slugLabel: 'Identificador del negocio',
   lg_slugPh: 'ej. mi-restaurante',
-  lg_pinLabel: 'PIN de 6 dígitos',
+  lg_pinLabel: 'Clave de acceso',
   lg_submit: 'Entrar a mi panel',
   lg_loading: 'Verificando acceso...',
-  lg_errMissing: 'Ingresa el identificador de tu negocio y tu PIN de 6 dígitos.',
+  lg_errMissing: 'Ingresa el identificador de tu negocio y tu clave de acceso.',
 
   // Carta Física PDF (/<slug>/carta)
   pr_defaultTitle: 'Carta de Menú',
@@ -337,13 +338,14 @@ const EN = {
   ld_planCta: 'Try live demo',
 
   lg_title: 'Merchant sign in',
-  lg_sub: 'Enter your store identifier and your 6-digit PIN to manage your catalog.',
+  lg_sub: 'Enter your store identifier and your access key to manage your catalog.',
+  lg_pinPh: 'Enter your key',
   lg_slugLabel: 'Store identifier',
   lg_slugPh: 'e.g. my-restaurant',
-  lg_pinLabel: '6-digit PIN',
+  lg_pinLabel: 'Access key',
   lg_submit: 'Open my panel',
   lg_loading: 'Signing in...',
-  lg_errMissing: 'Enter your store identifier and your 6-digit PIN.',
+  lg_errMissing: 'Enter your store identifier and your access key.',
 
   pr_defaultTitle: 'Menu',
   pr_color: 'Color',

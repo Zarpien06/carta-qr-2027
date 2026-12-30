@@ -42,9 +42,9 @@ export function LandingView({ onNavigate }) {
   ].filter(Boolean);
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#111111] flex flex-col">
+    <div className="min-h-[100dvh] bg-[#FAFAFA] text-[#111111] flex flex-col">
       {/* Header limpio y responsivo PC + móvil */}
-      <header className="bg-white border-b border-[#E5E5E5] sticky top-0 z-30">
+      <header className="bg-white border-b border-[#E5E5E5] sticky top-0 z-30 pt-[env(safe-area-inset-top)]">
         <div className="max-w-6xl mx-auto px-4 lg:px-8 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
             <div className="w-9 h-9 rounded-lg bg-[#111111] text-white flex items-center justify-center font-extrabold text-sm tracking-tight">
@@ -101,9 +101,9 @@ export function LandingView({ onNavigate }) {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 lg:px-8 py-10 sm:py-16 lg:py-20 space-y-16 lg:space-y-20">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 lg:px-8 pt-12 pb-24 sm:pt-16 lg:pt-20 space-y-16 lg:space-y-20">
         {/* Hero centrado */}
-        <section className="max-w-3xl mx-auto text-center space-y-5">
+        <section className="max-w-3xl mx-auto text-center space-y-5 pt-2">
           <p className="inline-block px-3.5 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[#EFECE6] text-[#444444] border border-[#E2DDD5]">
             {t('ld_tag')}
           </p>
@@ -197,11 +197,11 @@ export function LandingView({ onNavigate }) {
                   <p className="text-[15px] text-[#525252] leading-relaxed">{demo.desc}</p>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5">
+                <div className="grid grid-cols-[1.15fr_1.1fr_0.75fr] gap-2">
                   <button
                     type="button"
                     onClick={() => onNavigate(`/${demo.slug}`)}
-                    className="h-11 px-3 rounded-xl text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer transition hover:opacity-95"
+                    className="h-11 px-2.5 sm:px-3 rounded-xl text-white text-[13px] sm:text-sm font-extrabold whitespace-nowrap inline-flex items-center justify-center gap-1.5 cursor-pointer transition hover:opacity-95"
                     style={{ backgroundColor: demo.accent }}
                   >
                     <span>{t('ld_btnMenu')}</span>
@@ -210,7 +210,7 @@ export function LandingView({ onNavigate }) {
                   <button
                     type="button"
                     onClick={() => onNavigate(`/${demo.slug}/carta`)}
-                    className="h-11 px-3 rounded-xl bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] border border-[#E5E5E5] text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                    className="h-11 px-2.5 sm:px-3 rounded-xl bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] border border-[#E5E5E5] text-[13px] sm:text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
                   >
                     <FileText className="w-4 h-4 shrink-0" />
                     <span>{t('ld_btnPdf')}</span>
@@ -219,7 +219,7 @@ export function LandingView({ onNavigate }) {
                   <button
                     type="button"
                     onClick={() => onNavigate(`/${demo.slug}/qr`)}
-                    className="h-11 px-3 rounded-xl bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] border border-[#E5E5E5] text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
+                    className="h-11 px-2 sm:px-3 rounded-xl bg-[#F5F5F5] hover:bg-[#EAEAEA] text-[#111111] border border-[#E5E5E5] text-[13px] sm:text-sm font-bold whitespace-nowrap inline-flex items-center justify-center gap-1.5 cursor-pointer transition"
                   >
                     <QrCode className="w-4 h-4 shrink-0" />
                     <span>{t('ld_btnQr')}</span>
@@ -278,7 +278,7 @@ export function LandingView({ onNavigate }) {
       </main>
 
       {/* Footer legal + firma clicable + Ingresar discreto */}
-      <footer className="border-t border-[#E5E5E5] bg-white px-4 lg:px-8 py-8">
+      <footer className="border-t border-[#E5E5E5] bg-white px-4 lg:px-8 pt-8 pb-[max(2.5rem,env(safe-area-inset-bottom))]">
         <div className="max-w-6xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-[#525252]">
           <a
             href="https://oscarcruzdev.netlify.app/"

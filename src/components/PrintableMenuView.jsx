@@ -91,9 +91,9 @@ export function PrintableMenuView({ cliente, slug, updatedAt, onBack }) {
     }`;
 
   return (
-    <div className="min-h-screen bg-[#F5F5F5] text-[#111111] pb-10 print:bg-white print:pb-0">
+    <div className="min-h-[100dvh] bg-[#F5F5F5] text-[#111111] pb-24 print:bg-white print:pb-0">
       {/* Barra superior clara y minimalista (oculta al imprimir) */}
-      <div className="no-print sticky top-0 z-30 bg-white border-b border-[#E5E5E5]">
+      <div className="no-print sticky top-0 z-30 bg-white border-b border-[#E5E5E5] pt-[env(safe-area-inset-top)]">
         <div className="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <button

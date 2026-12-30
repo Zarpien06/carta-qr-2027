@@ -190,7 +190,7 @@ export async function onRequestPost(context) {
       const cleanNewPin = String(body.newPin).trim();
       if (!/^\d{6,12}$/.test(cleanNewPin)) {
         return jsonResponse(
-          { ok: false, error: 'El nuevo PIN debe ser numérico y tener al menos 6 dígitos.' },
+          { ok: false, error: 'La nueva clave es muy corta o contiene caracteres no numéricos.' },
           400
         );
       }

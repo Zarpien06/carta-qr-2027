@@ -3,6 +3,7 @@ import { AlertOctagon, ArrowLeft, PauseOctagon, RefreshCw } from 'lucide-react';
 import { applyBrandColor, parseAppRoute } from './utils/colombia';
 import { useClientCatalog } from './hooks/useClientCatalog';
 import { CatalogSkeleton } from './components/CatalogSkeleton';
+import { ErrorBoundary } from './components/ErrorBoundary';
 import { LandingView } from './components/LandingView';
 import { OwnerLoginView } from './components/OwnerLoginView';
 import { LegalView } from './components/LegalView';
@@ -16,14 +17,26 @@ export default function App() {
   const [route, setRoute] = useState(parseAppRoute);
 
   useEffect(() => {
-    const onPopState = () => setRoute(parseAppRoute());
+    const onPopState = () => {
+      const next = parseAppRoute();
+      setRoute((prev) =>
+        prev.view === next.view &&
+        prev.slug === next.slug &&
+        prev.productId === next.productId
+          ? prev
+          : next
+      );
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
 
   const navigate = useCallback((toPath) => {
-    window.history.pushState({}, '', toPath);
-    setRoute(parseAppRoute());
+    if (toPath !== window.location.pathname + window.location.search) {
+      window.history.pushState({}, '', toPath);
+    }
+    const next = parseAppRoute();
+    setRoute(next);
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, []);
 
@@ -94,8 +107,8 @@ export default function App() {
     return <MasterPanelView onNavigate={navigate} />;
   }
 
-  // Skeleton limpio durante la primera carga (nunca pantallas vacías ni estados rotos)
-  if (isLoading && !cliente) {
+  // Skeleton limpio durante la primera carga o transición de ruta (nunca pantallas vacías ni crash por null)
+  if (isLoading || (!cliente && !notFound && !error)) {
     return <CatalogSkeleton />;
   }
 
@@ -179,33 +192,39 @@ export default function App() {
 
   if (route.view === 'carta') {
     return (
-      <PrintableMenuView
-        cliente={cliente}
-        slug={route.slug}
-        updatedAt={updatedAt}
-        onBack={() => navigate(`/${route.slug}`)}
-      />
+      <ErrorBoundary key={`carta:${route.slug}`} onRetry={reloadCatalog}>
+        <PrintableMenuView
+          cliente={cliente}
+          slug={route.slug}
+          updatedAt={updatedAt}
+          onBack={() => navigate(`/${route.slug}`)}
+        />
+      </ErrorBoundary>
     );
   }
 
   if (route.view === 'qr') {
     return (
-      <QrPosterView
-        cliente={cliente}
-        slug={route.slug}
-        onBackToMenu={() => navigate(`/${route.slug}`)}
-      />
+      <ErrorBoundary key={`qr:${route.slug}`} onRetry={reloadCatalog}>
+        <QrPosterView
+          cliente={cliente}
+          slug={route.slug}
+          onBackToMenu={() => navigate(`/${route.slug}`)}
+        />
+      </ErrorBoundary>
     );
   }
 
   return (
-    <CatalogView
-      cliente={cliente}
-      slug={route.slug}
-      updatedAt={updatedAt}
-      initialProductId={route.productId}
-      onNavigate={navigate}
-      onCatalogRefreshed={applyPublishedUpdate}
-    />
+    <ErrorBoundary key={`catalog:${route.slug}`} onRetry={reloadCatalog}>
+      <CatalogView
+        cliente={cliente}
+        slug={route.slug}
+        updatedAt={updatedAt}
+        initialProductId={route.productId}
+        onNavigate={navigate}
+        onCatalogRefreshed={applyPublishedUpdate}
+      />
+    </ErrorBoundary>
   );
 }

@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Copy, Loader2, MessageCircle, Minus, Plus, Trash2, X } from 'lucide-react';
 import { buildColombianOrderMessage, detectInAppBrowser, formatCOP } from '../utils/colombia';
+import { useModalHistory } from '../hooks/useModalHistory';
 
 const inputCls =
   'w-full h-11 px-3.5 r-card text-[16px] theme-muted border theme-border focus:outline-none focus:border-brand';
@@ -87,21 +88,11 @@ export function CheckoutDrawerModal({
     }
   }, [acceptsTransfer, acceptsCash, paymentMethod]);
 
-  useEffect(() => {
-    if (!isOpen) return undefined;
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => {
-      document.body.style.overflow = prev;
-      window.removeEventListener('keydown', onKey);
-    };
-  }, [isOpen, onClose]);
+  const requestClose = useModalHistory(isOpen, onClose);
 
   useEffect(() => {
-    if (isOpen && lines.length === 0) onClose();
-  }, [isOpen, lines.length, onClose]);
+    if (isOpen && lines.length === 0) requestClose();
+  }, [isOpen, lines.length, requestClose]);
 
   if (!isOpen) return null;
 
@@ -192,21 +183,21 @@ export function CheckoutDrawerModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/70"
-      onClick={onClose}
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center pt-[max(1.25rem,env(safe-area-inset-top))] sm:p-4 bg-black/75"
+      onClick={requestClose}
       role="dialog"
       aria-modal="true"
     >
       <div
-        className="w-full sm:max-w-lg max-h-[94vh] flex flex-col theme-card border theme-border overflow-hidden rounded-t-[20px] sm:rounded-[20px]"
+        className="w-full sm:max-w-lg max-h-[90dvh] flex flex-col theme-card border theme-border overflow-hidden rounded-t-[20px] sm:rounded-[20px] shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b theme-border">
+        <div className="sticky top-0 z-20 theme-card flex items-center justify-between gap-2 px-4 py-3 border-b theme-border shrink-0">
           <div className="min-w-0">
             <h2 className="h-display text-[17px] font-extrabold">{t('ck_title')}</h2>
             <p className="text-[12px] theme-text-muted truncate">{cliente.nombre}</p>
           </div>
-          <div className="flex items-center gap-1.5">
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
               onClick={onClearCart}
@@ -216,11 +207,11 @@ export function CheckoutDrawerModal({
             </button>
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               aria-label={t('close')}
-              className="w-10 h-10 r-card theme-muted flex items-center justify-center cursor-pointer"
+              className="w-11 h-11 min-w-[44px] min-h-[44px] rounded-xl border-2 border-zinc-400 theme-muted flex items-center justify-center cursor-pointer shrink-0"
             >
-              <X className="w-5 h-5" />
+              <X className="w-5 h-5 stroke-[2.5]" />
             </button>
           </div>
         </div>
@@ -228,7 +219,7 @@ export function CheckoutDrawerModal({
         <form
           id="checkout-form"
           onSubmit={handleContinue}
-          className="flex-1 overflow-y-auto px-4 py-4 space-y-4"
+          className="flex-1 overflow-y-auto overscroll-contain px-4 py-4 space-y-4"
         >
           {isInApp && (
             <div className="p-3 r-card border theme-alert-warn text-[13px] font-semibold">
@@ -529,7 +520,7 @@ export function CheckoutDrawerModal({
           )}
         </form>
 
-        <div className="px-4 py-3 border-t theme-border theme-muted space-y-2">
+        <div className="shrink-0 px-4 pt-3 pb-[max(0.875rem,env(safe-area-inset-bottom))] border-t theme-border theme-muted space-y-2">
           <div className="text-[13px] space-y-0.5">
             <div className="flex justify-between">
               <span className="theme-text-muted">{t('ck_subtotal')}</span>

@@ -82,7 +82,7 @@ export async function onRequestPost(context) {
   const pin = String(body?.pin || '').trim();
 
   if (!slug || !pin) {
-    return jsonResponse({ ok: false, error: 'Debes enviar negocio y PIN de 6 dígitos.' }, 400);
+    return jsonResponse({ ok: false, error: 'Ingresa el identificador y la clave de acceso.' }, 400);
   }
 
   const rateKey = `${slug}:${ip}`;
@@ -104,13 +104,13 @@ export async function onRequestPost(context) {
 
   if (!clientRow) {
     await recordFailedLogin(db, rateKey);
-    return jsonResponse({ ok: false, error: 'Credenciales inválidas.' }, 401);
+    return jsonResponse({ ok: false, error: 'Identificador o clave incorrectos.' }, 401);
   }
 
   const computedHash = await hashPinWithSalt(pin, clientRow.pin_salt, secret);
   if (!timingSafeEqualStr(computedHash, clientRow.pin_hash)) {
     await recordFailedLogin(db, rateKey);
-    return jsonResponse({ ok: false, error: 'PIN incorrecto.' }, 401);
+    return jsonResponse({ ok: false, error: 'Identificador o clave incorrectos.' }, 401);
   }
 
   await clearLoginAttempts(db, rateKey);

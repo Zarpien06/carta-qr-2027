@@ -39,7 +39,7 @@ export function QrPosterView({ cliente, slug, onBackToMenu }) {
   const cleanMenuUrl = buildPublicCatalogUrl(slug);
   const shortUrl = cleanMenuUrl.replace(/^https?:\/\//, '');
   const isInApp = useMemo(() => detectInAppBrowser(), []);
-  const accentHex = bwMode ? '#111111' : cliente.colorPrimario || '#EA580C';
+  const accentHex = bwMode ? '#111111' : cliente?.colorPrimario || '#EA580C';
 
   useEffect(() => {
     let active = true;
@@ -104,12 +104,12 @@ export function QrPosterView({ cliente, slug, onBackToMenu }) {
         : 'text-[#444444] hover:text-[#111111] hover:bg-[#EAEAEA]'
     }`;
 
-  const addressLine = [cliente.direccionFisica, cliente.ciudad].filter(Boolean).join(' · ');
+  const addressLine = [cliente?.direccionFisica, cliente?.ciudad].filter(Boolean).join(' · ');
 
   return (
-    <div className="min-h-screen bg-[#F5F5F5] text-[#111111] pb-12 print:bg-white print:pb-0">
+    <div className="min-h-[100dvh] bg-[#F5F5F5] text-[#111111] pb-24 print:bg-white print:pb-0">
       {/* Barra superior clara minimalista acorde al fondo blanco (oculta al imprimir) */}
-      <div className="no-print sticky top-0 z-30 bg-white border-b border-[#E5E5E5]">
+      <div className="no-print sticky top-0 z-30 bg-white border-b border-[#E5E5E5] pt-[env(safe-area-inset-top)]">
         <div className="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-2">
             <button

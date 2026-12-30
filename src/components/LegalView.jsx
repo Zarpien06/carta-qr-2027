@@ -7,8 +7,8 @@ export function LegalView({ mode = 'privacidad', onNavigate }) {
   const isPrivacy = mode === 'privacidad';
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#111111] flex flex-col">
-      <header className="bg-white border-b border-[#E5E5E5]">
+    <div className="min-h-[100dvh] bg-[#FAFAFA] text-[#111111] flex flex-col">
+      <header className="bg-white border-b border-[#E5E5E5] sticky top-0 z-20 pt-[env(safe-area-inset-top)]">
         <div className="max-w-3xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <button
             type="button"
@@ -42,7 +42,7 @@ export function LegalView({ mode = 'privacidad', onNavigate }) {
         </div>
       </header>
 
-      <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-10">
+      <main className="flex-1 max-w-3xl w-full mx-auto px-4 pt-10 pb-24">
         <article className="rounded-2xl bg-white border border-[#E5E5E5] p-6 sm:p-9 space-y-6 text-[15px] leading-relaxed text-[#262626]">
           <h1 className="text-2xl sm:text-3xl font-extrabold text-[#111111] leading-snug">
             {isPrivacy ? t('leg_privTitle') : t('leg_termsTitle')}

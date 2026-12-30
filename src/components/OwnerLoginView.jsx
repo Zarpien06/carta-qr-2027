@@ -18,7 +18,7 @@ export function OwnerLoginView({ onNavigate }) {
       .replace(/(^-+|-+$)/g, '');
     const cleanPin = pinInput.trim();
 
-    if (!cleanSlug || cleanPin.length < 6) {
+    if (!cleanSlug || !cleanPin) {
       setError(t('lg_errMissing'));
       return;
     }
@@ -36,7 +36,7 @@ export function OwnerLoginView({ onNavigate }) {
 
       const payload = await res.json();
       if (!res.ok || !payload?.ok) {
-        setError(payload?.error || 'Credenciales inválidas.');
+        setError(payload?.error || 'Identificador o clave incorrectos.');
         return;
       }
 
@@ -50,7 +50,7 @@ export function OwnerLoginView({ onNavigate }) {
   };
 
   return (
-    <div className="min-h-screen bg-[#FAFAFA] text-[#111111] flex flex-col justify-between p-4">
+    <div className="min-h-[100dvh] bg-[#FAFAFA] text-[#111111] flex flex-col justify-between px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-24">
       <div className="max-w-md w-full mx-auto pt-4 flex items-center justify-between">
         <button
           type="button"
@@ -133,15 +133,14 @@ export function OwnerLoginView({ onNavigate }) {
                   id="owner-pin"
                   type="password"
                   inputMode="numeric"
-                  maxLength={12}
                   required
                   value={pinInput}
                   onChange={(e) => {
                     setPinInput(e.target.value.replace(/[^\d]/g, ''));
                     if (error) setError('');
                   }}
-                  placeholder="••••••"
-                  className="w-full h-11 pl-10 pr-3.5 rounded-xl text-[18px] font-extrabold tracking-[0.3em] bg-[#FAFAFA] border border-[#D4D4D4] focus:outline-none focus:border-[#111111]"
+                  placeholder={t('lg_pinPh')}
+                  className="w-full h-11 pl-10 pr-3.5 rounded-xl text-[16px] font-bold bg-[#FAFAFA] border border-[#D4D4D4] focus:outline-none focus:border-[#111111]"
                 />
               </div>
             </div>

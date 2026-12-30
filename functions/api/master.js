@@ -157,7 +157,7 @@ export async function onRequestPost(context) {
     }
     if (!/^\d{6,12}$/.test(pin)) {
       return jsonResponse(
-        { ok: false, error: 'El PIN inicial debe ser numérico de al menos 6 dígitos.' },
+        { ok: false, error: 'La clave inicial es muy corta o contiene caracteres no numéricos.' },
         400
       );
     }
@@ -191,7 +191,7 @@ export async function onRequestPost(context) {
             id: `${slug}-p-1`,
             categoria: 'Destacados',
             nombre: 'Producto de Ejemplo 2027',
-            descripcion: 'Edita este producto desde tu panel /admin con tu PIN de 6 dígitos.',
+            descripcion: 'Edita este producto desde tu panel /admin con tu clave de acceso.',
             precio: 18000,
             imagen_url: '',
             disponible: true,
@@ -246,7 +246,7 @@ export async function onRequestPost(context) {
     const newPin = String(body?.newPin || '').trim();
     if (!/^\d{6,12}$/.test(newPin)) {
       return jsonResponse(
-        { ok: false, error: 'El nuevo PIN debe tener al menos 6 dígitos numéricos.' },
+        { ok: false, error: 'La nueva clave es muy corta o contiene caracteres no numéricos.' },
         400
       );
     }

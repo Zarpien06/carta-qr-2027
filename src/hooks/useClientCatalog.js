@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { SEED_CLIENTES } from '../data/seedClientes';
 import { withSafeClientDefaults } from '../utils/colombia';
 
 export function useClientCatalog(slug, { forAdmin = false } = {}) {
+  const requestIdRef = useRef(0);
   const [state, setState] = useState({
+    loadedSlug: '',
     cliente: null,
     version: 1,
     updatedAt: '',
@@ -16,12 +18,32 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
   });
 
   const loadCatalog = useCallback(async () => {
+    const reqId = ++requestIdRef.current;
+
     if (!slug) {
-      setState((prev) => ({ ...prev, cliente: null, isLoading: false, error: null }));
+      setState({
+        loadedSlug: '',
+        cliente: null,
+        version: 1,
+        updatedAt: '',
+        activo: 1,
+        suspended: false,
+        notFound: false,
+        canEdit: false,
+        isLoading: false,
+        error: null,
+      });
       return null;
     }
 
-    setState((prev) => ({ ...prev, isLoading: true, error: null }));
+    setState((prev) => ({
+      ...prev,
+      cliente: prev.loadedSlug === slug ? prev.cliente : null,
+      notFound: false,
+      suspended: false,
+      isLoading: true,
+      error: null,
+    }));
 
     const adminParam = forAdmin ? '&admin=1' : '';
     const url = `/api/menu?c=${encodeURIComponent(slug)}${adminParam}`;
@@ -50,12 +72,15 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
 
     try {
       const res = await fetchWithRetry();
+      if (reqId !== requestIdRef.current) return null;
+
       const contentType = res.headers.get('content-type') || '';
 
       if (!contentType.includes('application/json')) {
         const seed = SEED_CLIENTES[slug];
         if (!seed) {
           setState({
+            loadedSlug: slug,
             cliente: null,
             version: 1,
             updatedAt: '',
@@ -70,6 +95,7 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
         }
         const safeSeed = withSafeClientDefaults(seed, slug);
         const localPayload = {
+          loadedSlug: slug,
           cliente: safeSeed,
           version: 1,
           updatedAt: new Date().toISOString(),
@@ -85,9 +111,11 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
       }
 
       const payload = await res.json();
+      if (reqId !== requestIdRef.current) return null;
 
       if (res.status === 404 || payload?.notFound) {
         setState({
+          loadedSlug: slug,
           cliente: null,
           version: 1,
           updatedAt: '',
@@ -107,6 +135,7 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
 
       if (payload.suspended && !payload.data) {
         const susp = {
+          loadedSlug: slug,
           cliente: { slug: payload.slug || slug, nombre: payload.nombre || slug, productos: [] },
           version: Number(payload.version) || 1,
           updatedAt: payload.updated_at || '',
@@ -123,6 +152,7 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
 
       const safeClient = withSafeClientDefaults(payload.data, payload.slug || slug);
       const nextState = {
+        loadedSlug: slug,
         cliente: safeClient,
         version: Number(payload.version) || 1,
         updatedAt: payload.updated_at || '',
@@ -136,9 +166,12 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
       setState(nextState);
       return nextState;
     } catch (err) {
+      if (reqId !== requestIdRef.current) return null;
+
       const seed = SEED_CLIENTES[slug];
       if (seed) {
         setState({
+          loadedSlug: slug,
           cliente: withSafeClientDefaults(seed, slug),
           version: 1,
           updatedAt: new Date().toISOString(),
@@ -153,6 +186,8 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
       }
       setState((prev) => ({
         ...prev,
+        loadedSlug: slug,
+        cliente: null,
         isLoading: false,
         error: err?.message || 'No fue posible cargar el catálogo. Revisa tu conexión.',
       }));
@@ -168,6 +203,7 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
     ({ data, version, updated_at }) => {
       setState((prev) => ({
         ...prev,
+        loadedSlug: slug,
         cliente: data ? withSafeClientDefaults(data, slug) : prev.cliente,
         version: version || prev.version,
         updatedAt: updated_at || prev.updatedAt,
@@ -177,8 +213,19 @@ export function useClientCatalog(slug, { forAdmin = false } = {}) {
     [slug]
   );
 
+  // Evita renderizar datos vacíos o del negocio anterior durante el primer frame de transición SPA
+  const isTransitioning = Boolean(slug && state.loadedSlug !== slug);
+
   return {
-    ...state,
+    cliente: isTransitioning ? null : state.cliente,
+    version: state.version,
+    updatedAt: isTransitioning ? '' : state.updatedAt,
+    activo: state.activo,
+    suspended: isTransitioning ? false : state.suspended,
+    notFound: isTransitioning ? false : state.notFound,
+    canEdit: isTransitioning ? false : state.canEdit,
+    isLoading: state.isLoading || isTransitioning,
+    error: isTransitioning ? null : state.error,
     reloadCatalog: loadCatalog,
     applyPublishedUpdate,
   };

@@ -52,11 +52,11 @@ function getInitials(name) {
 function StoreLogo({ cliente, size = 38 }) {
   const [err, setErr] = useState(false);
   const style = { width: size, height: size };
-  if (cliente.logoUrl && !err) {
+  if (cliente?.logoUrl && !err) {
     return (
       <img
         src={cliente.logoUrl}
-        alt={cliente.nombre}
+        alt={cliente.nombre || ''}
         style={style}
         loading="lazy"
         onError={() => setErr(true)}
@@ -70,7 +70,7 @@ function StoreLogo({ cliente, size = 38 }) {
       className="r-card bg-brand text-xs font-extrabold tracking-wide flex items-center justify-center shrink-0 select-none"
       aria-hidden="true"
     >
-      {getInitials(cliente.nombre)}
+      {getInitials(cliente?.nombre)}
     </div>
   );
 }
@@ -711,8 +711,8 @@ export function CatalogView({
 
       {/* Footer discreto con firma clicable, legal y última actualización */}
       <footer
-        className={`border-t theme-border px-4 py-6 text-center text-[11px] theme-text-muted space-y-2 ${
-          cartBarVisible ? 'pb-24' : ''
+        className={`border-t theme-border px-4 pt-6 text-center text-[11px] theme-text-muted space-y-2 ${
+          cartBarVisible ? 'pb-28' : 'pb-24'
         }`}
       >
         <p>
@@ -765,7 +765,7 @@ export function CatalogView({
       </footer>
 
       {cartBarVisible && (
-        <div className="fixed inset-x-0 bottom-0 z-40 p-3 theme-bg border-t theme-border">
+        <div className="fixed inset-x-0 bottom-0 z-40 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] theme-bg border-t theme-border">
           <div className="max-w-4xl mx-auto">
             <button
               type="button"
