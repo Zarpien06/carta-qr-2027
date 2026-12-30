@@ -1,85 +1,266 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import {
-  AlertCircle,
   Clock,
-  FileText,
-  Lock,
+  ExternalLink,
   MapPin,
+  Minus,
   Moon,
-  PauseCircle,
   Plus,
-  QrCode,
   Search,
   ShoppingBag,
-  Sparkles,
   Sun,
   X,
 } from 'lucide-react';
-import {
-  formatCOP,
-  formatUpdatedAtCO,
-  getColombiaStatus,
-  normalizeSearch,
-} from '../utils/colombia';
+import { formatCOP, formatUpdatedAtCO, getColombiaStatus, normalizeSearch } from '../utils/colombia';
+import { catLabel, makeT, pDesc, pName } from '../utils/i18n';
 import { useCartV2 } from '../hooks/useCartV2';
 import { ProductOptionsModal } from './ProductOptionsModal';
 import { CheckoutDrawerModal } from './CheckoutDrawerModal';
 
-function getMonogram(name) {
-  const parts = String(name || '')
-    .trim()
-    .split(/\s+/)
-    .filter(Boolean);
-  if (parts.length === 0) return 'QR';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return (parts[0][0] + parts[1][0]).toUpperCase();
+const SIGNATURE = 'Desarrollado por Oscar Cruz · Soluciones Digitales · Bogotá, Colombia';
+
+function readLS(key) {
+  try {
+    return window.localStorage.getItem(key);
+  } catch {
+    return null;
+  }
+}
+function writeLS(key, val) {
+  try {
+    window.localStorage.setItem(key, val);
+  } catch {
+    // ignorar
+  }
 }
 
-export function CatalogView({
-  cliente,
-  slug,
-  updatedAt,
-  initialProductId,
-  isDarkOverride,
-  onToggleDark,
-  onNavigate,
-  onCatalogRefreshed,
-}) {
-  const productos = useMemo(
-    () => (Array.isArray(cliente?.productos) ? cliente.productos : []),
-    [cliente]
+function getInitials(name) {
+  const words = String(name || '').replace(/[&+]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'CQ';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
+function StoreLogo({ cliente, size = 40 }) {
+  const [err, setErr] = useState(false);
+  const style = { width: size, height: size };
+  if (cliente.logoUrl && !err) {
+    return (
+      <img
+        src={cliente.logoUrl}
+        alt={cliente.nombre}
+        style={style}
+        loading="lazy"
+        onError={() => setErr(true)}
+        className="r-card object-cover border theme-border shrink-0"
+      />
+    );
+  }
+  return (
+    <div
+      style={style}
+      className="r-card bg-brand-soft text-brand font-extrabold text-sm tracking-wide flex items-center justify-center shrink-0 select-none"
+      aria-hidden="true"
+    >
+      {getInitials(cliente.nombre)}
+    </div>
   );
+}
+
+function IconBtn({ onClick, label, children, active }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      title={label}
+      className={`w-9 h-9 r-card border theme-border flex items-center justify-center text-[12px] font-extrabold cursor-pointer ${
+        active ? 'bg-brand border-brand' : 'theme-muted'
+      }`}
+    >
+      {children}
+    </button>
+  );
+}
+
+function AddControl({ prod, canOrder, hasGroups, qtyTotal, simpleLineKey, onPlus, onMinus, t }) {
+  if (!canOrder) return null;
+  if (!prod.disponible) {
+    return (
+      <span className="h-9 px-3 r-chip flex items-center text-[12px] font-extrabold theme-muted theme-text-muted border theme-border">
+        {t('soldOut')}
+      </span>
+    );
+  }
+  if (qtyTotal > 0 && !hasGroups && simpleLineKey) {
+    return (
+      <div className="flex items-center r-card border theme-border theme-muted" onClick={(e) => e.stopPropagation()}>
+        <button
+          type="button"
+          onClick={() => onMinus(simpleLineKey)}
+          className="tap-44 flex items-center justify-center cursor-pointer"
+          aria-label="-"
+        >
+          <Minus className="w-4 h-4" />
+        </button>
+        <span className="min-w-6 text-center text-[15px] font-extrabold tabular-nums">{qtyTotal}</span>
+        <button
+          type="button"
+          onClick={() => onPlus(prod)}
+          className="tap-44 flex items-center justify-center cursor-pointer"
+          aria-label="+"
+        >
+          <Plus className="w-4 h-4" />
+        </button>
+      </div>
+    );
+  }
+  return (
+    <button
+      type="button"
+      onClick={(e) => {
+        e.stopPropagation();
+        onPlus(prod);
+      }}
+      aria-label={`${t('add')} ${prod.nombre}`}
+      className="relative tap-44 r-card bg-brand flex items-center justify-center cursor-pointer shrink-0"
+    >
+      <Plus className="w-5 h-5 stroke-[2.5]" />
+      {qtyTotal > 0 && (
+        <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#111111] text-white text-[11px] font-extrabold flex items-center justify-center">
+          {qtyTotal}
+        </span>
+      )}
+    </button>
+  );
+}
+
+function InfoSheet({ cliente, updatedAt, lang, t, onClose }) {
+  useEffect(() => {
+    const onKey = (e) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+
+  const mapsQuery = [cliente.direccionFisica, cliente.ciudad, cliente.nombre].filter(Boolean).join(', ');
+  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60" onClick={onClose} role="dialog" aria-modal="true">
+      <div
+        className="w-full max-w-lg max-h-[85vh] overflow-y-auto theme-card border-t theme-border p-5 space-y-4"
+        style={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <StoreLogo cliente={cliente} size={44} />
+            <h2 className="h-display text-lg font-extrabold leading-tight truncate">{cliente.nombre}</h2>
+          </div>
+          <button type="button" onClick={onClose} aria-label={t('close')} className="w-10 h-10 r-card theme-muted flex items-center justify-center cursor-pointer">
+            <X className="w-5 h-5" />
+          </button>
+        </div>
+
+        {cliente.bannerUrl && (
+          <img src={cliente.bannerUrl} alt="" loading="lazy" className="w-full h-28 object-cover r-card border theme-border" />
+        )}
+
+        {cliente.subtitulo && <p className="text-[15px] theme-text-muted leading-relaxed">{cliente.subtitulo}</p>}
+
+        <dl className="space-y-3 text-[14px]">
+          {cliente.horarioTexto && (
+            <div className="flex gap-3">
+              <Clock className="w-4 h-4 mt-0.5 text-brand shrink-0" />
+              <div>
+                <dt className="font-bold">{t('hours')}</dt>
+                <dd className="theme-text-muted">{cliente.horarioTexto}</dd>
+              </div>
+            </div>
+          )}
+          {(cliente.direccionFisica || cliente.ciudad) && (
+            <div className="flex gap-3">
+              <MapPin className="w-4 h-4 mt-0.5 text-brand shrink-0" />
+              <div>
+                <dt className="font-bold">{t('address')}</dt>
+                <dd className="theme-text-muted">{[cliente.direccionFisica, cliente.ciudad].filter(Boolean).join(' · ')}</dd>
+              </div>
+            </div>
+          )}
+        </dl>
+
+        <a
+          href={mapsUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="tap-44 w-full r-card bg-brand font-extrabold text-[15px] flex items-center justify-center gap-2"
+        >
+          <ExternalLink className="w-4 h-4" />
+          <span>{t('maps')}</span>
+        </a>
+
+        <p className="text-[12px] theme-text-muted">
+          {t('updated')}: <strong>{formatUpdatedAtCO(updatedAt, lang === 'en' ? 'en-CO' : 'es-CO')}</strong> · {t('pricesCop')}
+        </p>
+      </div>
+    </div>
+  );
+}
+
+export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavigate, onCatalogRefreshed }) {
+  const estilo = ['claro', 'urbano', 'editorial'].includes(cliente?.estilo) ? cliente.estilo : 'claro';
+  const canToggleTheme =
+    cliente?.permitirCambioTema !== undefined ? Boolean(cliente.permitirCambioTema) : true;
+  const bilingue =
+    cliente?.bilingue !== undefined ? Boolean(cliente.bilingue) : slug === 'demo-cafe';
+  const showSearchBtn = cliente?.mostrarBuscador !== false;
+  const defaultTema =
+    cliente?.temaPorDefecto === 'oscuro' ||
+    (cliente?.temaPorDefecto === undefined && estilo === 'urbano')
+      ? 'oscuro'
+      : 'claro';
+
+  const [temaOverride, setTemaOverride] = useState(() => readLS(`tema:${slug}`));
+  const [langState, setLangState] = useState(() => readLS(`lang:${slug}`) || 'es');
+
+  const tema = canToggleTheme && (temaOverride === 'claro' || temaOverride === 'oscuro') ? temaOverride : defaultTema;
+  const lang = bilingue && langState === 'en' ? 'en' : 'es';
+  const t = useMemo(() => makeT(lang), [lang]);
+
+  useEffect(() => {
+    const root = document.documentElement;
+    root.setAttribute('data-tema', tema);
+    root.setAttribute('data-estilo', estilo);
+    return () => {
+      root.removeAttribute('data-tema');
+      root.removeAttribute('data-estilo');
+    };
+  }, [tema, estilo]);
+
+  const productos = useMemo(() => (Array.isArray(cliente?.productos) ? cliente.productos : []), [cliente]);
+  const prodMap = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
 
   const isWhatsappMode = cliente?.modoOperacion !== 'solo_carta';
   const statusCO = useMemo(() => getColombiaStatus(cliente), [cliente]);
-  const canPlaceOrders = isWhatsappMode && !statusCO.isPausedToday;
+  const canOrder = isWhatsappMode && !statusCO.isPausedToday;
 
   const {
-    lines,
-    totalItems,
-    subtotal,
-    getProductTotalQty,
-    addConfiguredProduct,
-    incrementLine,
-    decrementLine,
-    removeLine,
-    clearCart,
-    reconcileWithFreshProducts,
+    lines, totalItems, subtotal, getProductTotalQty, addConfiguredProduct,
+    incrementLine, decrementLine, removeLine, clearCart, reconcileWithFreshProducts,
   } = useCartV2(slug);
 
+  const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('TODOS');
-  const [activeProductModal, setActiveProductModal] = useState(null);
+  const [activeProduct, setActiveProduct] = useState(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [brokenImages, setBrokenImages] = useState({});
 
-  // Soporte de enlace directo a un producto (?p=<id>)
   useEffect(() => {
     if (!initialProductId || productos.length === 0) return;
     const target = productos.find((p) => p.id === initialProductId);
-    if (target) {
-      setActiveProductModal(target);
-    }
+    if (target) setActiveProduct(target);
   }, [initialProductId, productos]);
 
   const categories = useMemo(() => {
@@ -94,578 +275,329 @@ export function CatalogView({
     return list;
   }, [productos]);
 
-  const hasDestacados = useMemo(
-    () => productos.some((p) => p.destacado),
-    [productos]
-  );
+  const hasDestacados = useMemo(() => productos.some((p) => p.destacado), [productos]);
 
-  const filteredProducts = useMemo(() => {
+  const filtered = useMemo(() => {
     const q = normalizeSearch(searchQuery);
     return productos.filter((p) => {
       if (selectedCategory === 'DESTACADOS' && !p.destacado) return false;
-      if (
-        selectedCategory !== 'TODOS' &&
-        selectedCategory !== 'DESTACADOS' &&
-        p.categoria !== selectedCategory
-      ) {
-        return false;
-      }
+      if (selectedCategory !== 'TODOS' && selectedCategory !== 'DESTACADOS' && p.categoria !== selectedCategory) return false;
       if (!q) return true;
-      const haystack = normalizeSearch(`${p.nombre} ${p.descripcion} ${p.categoria}`);
-      return haystack.includes(q);
+      return normalizeSearch(`${p.nombre} ${p.nombreEn || ''} ${p.descripcion} ${p.categoria}`).includes(q);
     });
   }, [productos, searchQuery, selectedCategory]);
 
-  const groupedSections = useMemo(() => {
+  const sections = useMemo(() => {
     if (selectedCategory !== 'TODOS' || searchQuery.trim() !== '') {
       const title =
-        selectedCategory === 'DESTACADOS'
-          ? 'Destacados de la casa'
-          : selectedCategory === 'TODOS'
-          ? `Resultados (${filteredProducts.length})`
-          : selectedCategory;
-      return [{ category: title, items: filteredProducts }];
+        selectedCategory === 'DESTACADOS' ? t('featured') : selectedCategory === 'TODOS' ? t('search') : catLabel(lang, selectedCategory);
+      return [{ category: title, items: filtered }];
     }
-
     const map = new Map();
-    filteredProducts.forEach((p) => {
+    filtered.forEach((p) => {
       if (!map.has(p.categoria)) map.set(p.categoria, []);
       map.get(p.categoria).push(p);
     });
-    return Array.from(map.entries()).map(([category, items]) => ({ category, items }));
-  }, [filteredProducts, selectedCategory, searchQuery]);
+    return Array.from(map.entries()).map(([category, items]) => ({ category: catLabel(lang, category), items }));
+  }, [filtered, selectedCategory, searchQuery, lang, t]);
 
-  const handleTapProductAction = (prod) => {
+  const simpleLine = (productId) =>
+    lines.find((l) => l.productId === productId && (!l.selectedOptions || l.selectedOptions.length === 0));
+
+  const handlePlus = (prod) => {
     if (!prod.disponible) return;
     const hasGroups = Array.isArray(prod.gruposOpciones) && prod.gruposOpciones.length > 0;
-    if (hasGroups || !canPlaceOrders) {
-      setActiveProductModal(prod);
-    } else {
-      addConfiguredProduct(prod, [], 1);
-    }
+    if (hasGroups) setActiveProduct(prod);
+    else addConfiguredProduct(prod, [], 1);
   };
 
-  const isListLayout = cliente?.layout === 'lista';
-  const estilo = cliente?.estilo || 'claro';
+  const toggleTheme = () => {
+    const next = tema === 'oscuro' ? 'claro' : 'oscuro';
+    setTemaOverride(next);
+    writeLS(`tema:${slug}`, next);
+  };
+  const toggleLang = () => {
+    const next = lang === 'es' ? 'en' : 'es';
+    setLangState(next);
+    writeLS(`lang:${slug}`, next);
+  };
+
+  const statusLabel = statusCO.isPausedToday ? t('paused') : statusCO.isOpen ? t('open') : t('closed');
+  const statusDot = statusCO.isPausedToday ? 'bg-amber-500' : statusCO.isOpen ? 'bg-emerald-500' : 'bg-rose-500';
+  const isList = cliente?.layout === 'lista';
+  const cartBarVisible = canOrder && totalItems > 0;
+
+  const chip = (active) =>
+    `h-9 px-3.5 shrink-0 r-chip text-[13px] font-bold border cursor-pointer ${active ? 'bg-brand border-brand' : 'theme-muted theme-border'}`;
+
+  const priceCls = `price text-[16px] font-extrabold tabular-nums ${estilo === 'urbano' ? 'text-brand' : ''}`;
+
+  const badges = (prod) => (
+    <>
+      {prod.destacado && (
+        <span className="px-1.5 py-0.5 r-chip text-[10px] font-extrabold uppercase tracking-wide bg-brand-soft text-brand">
+          {t('featuredBadge')}
+        </span>
+      )}
+      {!prod.disponible && (
+        <span className="px-1.5 py-0.5 r-chip text-[10px] font-extrabold uppercase tracking-wide theme-muted theme-text-muted border theme-border">
+          {t('soldOut')}
+        </span>
+      )}
+    </>
+  );
 
   return (
-    <div data-estilo={estilo} className="min-h-screen theme-bg flex flex-col">
-      {/* Banner superior opcional */}
-      {cliente.bannerUrl && (
-        <div className="w-full h-36 sm:h-48 overflow-hidden border-b theme-border">
-          <img
-            src={cliente.bannerUrl}
-            alt={`Portada de ${cliente.nombre}`}
-            loading="lazy"
-            className="w-full h-full object-cover"
-          />
-        </div>
-      )}
-
-      {/* Encabezado sólido y ligero (cero backdrop-filter) */}
-      <header className="px-4 pt-4 pb-3 border-b theme-border theme-card">
-        <div className="max-w-4xl mx-auto space-y-3.5">
-          {/* Barra superior de estado y accesos */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-extrabold theme-muted border theme-border">
-              <span
-                className={`w-2.5 h-2.5 rounded-full ${
-                  statusCO.isPausedToday
-                    ? 'bg-amber-500'
-                    : statusCO.isOpen
-                    ? 'bg-emerald-500'
-                    : 'bg-rose-500'
-                }`}
-              />
-              <span>
-                {statusCO.isPausedToday
-                  ? 'Pedidos pausados hoy'
-                  : statusCO.isOpen
-                  ? 'Abierto ahora'
-                  : 'Cerrado en este horario'}
+    <div data-tema={tema} data-estilo={estilo} className="min-h-screen theme-bg flex flex-col">
+      <div className="sticky top-0 z-30 theme-bg border-b theme-border">
+        <div className="px-3 pt-2.5 pb-2 flex items-center gap-2.5">
+          <StoreLogo cliente={cliente} size={40} />
+          <div className="min-w-0 flex-1">
+            <h1 className="h-display text-[16px] font-extrabold leading-tight truncate">{cliente.nombre}</h1>
+            <div className="mt-0.5 flex items-center gap-2 text-[11px]">
+              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 r-chip theme-muted border theme-border font-bold">
+                <span className={`w-1.5 h-1.5 rounded-full ${statusDot}`} />
+                <span>{statusLabel}</span>
               </span>
-            </div>
-
-            <div className="flex items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => onNavigate(`/${slug}/carta`)}
-                className="tap-target inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold theme-muted border theme-border cursor-pointer"
-                title="Abrir carta física lista para imprimir"
+                onClick={() => setInfoOpen(true)}
+                className="font-bold underline underline-offset-2 theme-text-muted py-1 cursor-pointer"
               >
-                <FileText className="w-4 h-4 text-brand" />
-                <span>Carta Física</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => onNavigate(`/${slug}/qr`)}
-                className="tap-target inline-flex items-center gap-1.5 px-3 py-2 rounded-xl text-xs font-extrabold theme-muted border theme-border cursor-pointer"
-                title="Abrir póster QR"
-              >
-                <QrCode className="w-4 h-4 text-brand" />
-                <span>QR</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={onToggleDark}
-                className="tap-target w-12 h-12 rounded-xl theme-muted border theme-border flex items-center justify-center cursor-pointer"
-                aria-label="Cambiar contraste de color"
-              >
-                {isDarkOverride || estilo === 'urbano' ? (
-                  <Sun className="w-4 h-4 text-amber-400" />
-                ) : (
-                  <Moon className="w-4 h-4" />
-                )}
+                {t('info')}
               </button>
             </div>
           </div>
 
-          {/* Identidad del negocio */}
-          <div className="flex items-start gap-3.5">
-            <div className="w-16 h-16 rounded-2xl bg-brand-soft border border-brand flex items-center justify-center overflow-hidden shrink-0">
-              {cliente.logoUrl && !brokenImages.__logo ? (
-                <img
-                  src={cliente.logoUrl}
-                  alt={cliente.nombre}
-                  loading="lazy"
-                  onError={() => setBrokenImages((p) => ({ ...p, __logo: true }))}
-                  className="w-full h-full object-cover"
-                />
-              ) : (
-                <span className="text-3xl select-none">{cliente.logoEmoji || '🍽️'}</span>
-              )}
-            </div>
-
-            <div className="min-w-0 flex-1">
-              <h1 className="text-xl sm:text-2xl font-extrabold leading-tight">
-                {cliente.nombre}
-              </h1>
-              {cliente.subtitulo && (
-                <p className="mt-1 text-base theme-text-muted leading-snug">
-                  {cliente.subtitulo}
-                </p>
-              )}
-
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-semibold theme-text-muted">
-                {cliente.horarioTexto && (
-                  <span className="inline-flex items-center gap-1">
-                    <Clock className="w-3.5 h-3.5 text-brand shrink-0" />
-                    <span>{cliente.horarioTexto}</span>
-                  </span>
-                )}
-                {(cliente.direccionFisica || cliente.ciudad) && (
-                  <span className="inline-flex items-center gap-1">
-                    <MapPin className="w-3.5 h-3.5 text-brand shrink-0" />
-                    <span>
-                      {[cliente.direccionFisica, cliente.ciudad].filter(Boolean).join(' · ')}
-                    </span>
-                  </span>
-                )}
-              </div>
-
-              <p className="mt-1.5 text-xs theme-text-muted">
-                Precios en COP · Última actualización: <strong>{formatUpdatedAtCO(updatedAt)}</strong>
-              </p>
-            </div>
+          <div className="flex items-center gap-1 shrink-0">
+            {showSearchBtn && (
+              <IconBtn label={t('search')} active={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
+                <Search className="w-4 h-4" />
+              </IconBtn>
+            )}
+            {bilingue && (
+              <IconBtn label={t('switchLang')} onClick={toggleLang}>
+                {lang === 'es' ? 'EN' : 'ES'}
+              </IconBtn>
+            )}
+            {canToggleTheme && (
+              <IconBtn label={tema === 'oscuro' ? t('toLight') : t('toDark')} onClick={toggleTheme}>
+                {tema === 'oscuro' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              </IconBtn>
+            )}
           </div>
         </div>
-      </header>
 
-      {/* Barra pegajosa sólida con buscador tolerante a tildes y categorías */}
-      <div className="sticky top-0 z-30 theme-card border-b theme-border px-4 py-3">
-        <div className="max-w-4xl mx-auto space-y-2.5">
-          <div className="relative">
-            <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-5 h-5 theme-text-muted" />
+        {searchOpen && showSearchBtn && (
+          <div className="px-3 pb-2 relative">
+            <Search className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 -mt-1 w-4 h-4 theme-text-muted" />
             <input
               type="search"
+              autoFocus
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Buscar plato, bebida o ingrediente..."
-              aria-label="Buscar en el catálogo"
-              className="tap-target w-full pl-11 pr-11 py-2.5 rounded-xl text-base theme-muted border theme-border focus:outline-none focus:border-brand"
+              placeholder={t('searchPh')}
+              aria-label={t('search')}
+              className="w-full h-11 pl-10 pr-10 r-card text-[16px] theme-muted border theme-border focus:outline-none focus:border-brand"
             />
             {searchQuery && (
               <button
                 type="button"
                 onClick={() => setSearchQuery('')}
-                className="absolute right-2 top-1/2 -translate-y-1/2 w-10 h-10 rounded-lg flex items-center justify-center cursor-pointer"
-                aria-label="Limpiar búsqueda"
+                aria-label={t('close')}
+                className="absolute right-4 top-1/2 -translate-y-1/2 -mt-1 w-8 h-8 flex items-center justify-center cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             )}
-          </div>
-
-          <nav
-            className="flex items-center gap-2 overflow-x-auto no-scrollbar pb-0.5"
-            aria-label="Categorías"
-          >
-            <button
-              type="button"
-              onClick={() => setSelectedCategory('TODOS')}
-              className={`tap-target shrink-0 px-4 py-2 rounded-xl text-sm font-extrabold border cursor-pointer ${
-                selectedCategory === 'TODOS'
-                  ? 'bg-brand border-brand'
-                  : 'theme-muted theme-border'
-              }`}
-            >
-              Todos
-            </button>
-
-            {hasDestacados && (
-              <button
-                type="button"
-                onClick={() => setSelectedCategory('DESTACADOS')}
-                className={`tap-target shrink-0 inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-extrabold border cursor-pointer ${
-                  selectedCategory === 'DESTACADOS'
-                    ? 'bg-brand border-brand'
-                    : 'theme-muted theme-border'
-                }`}
-              >
-                <Sparkles className="w-4 h-4" />
-                <span>Destacados</span>
-              </button>
-            )}
-
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => setSelectedCategory(cat)}
-                className={`tap-target shrink-0 px-4 py-2 rounded-xl text-sm font-extrabold border cursor-pointer ${
-                  selectedCategory === cat
-                    ? 'bg-brand border-brand'
-                    : 'theme-muted theme-border'
-                }`}
-              >
-                {cat}
-              </button>
-            ))}
-          </nav>
-        </div>
-      </div>
-
-      {/* Contenido del catálogo */}
-      <main
-        className={`flex-1 max-w-4xl w-full mx-auto px-4 pt-5 space-y-6 ${
-          canPlaceOrders && totalItems > 0 ? 'pb-32' : 'pb-14'
-        }`}
-      >
-        {/* Banner de "Pausar pedidos hoy" */}
-        {statusCO.isPausedToday && (
-          <div className="p-4 rounded-2xl bg-amber-100 text-amber-950 border border-amber-300 flex items-start gap-3">
-            <PauseCircle className="w-6 h-6 shrink-0 mt-0.5 text-amber-700" />
-            <div>
-              <p className="font-extrabold text-base">Pedidos en pausa temporal hoy</p>
-              <p className="text-sm mt-0.5">
-                {cliente.mensajePausa || 'Puedes consultar nuestra carta actualizada mientras reanudamos pedidos.'}
-              </p>
-            </div>
           </div>
         )}
 
-        {filteredProducts.length === 0 ? (
-          <div className="p-8 rounded-2xl border theme-border theme-card text-center space-y-3">
-            <AlertCircle className="w-8 h-8 text-brand mx-auto" />
-            <p className="text-lg font-extrabold">No encontramos productos con esa búsqueda</p>
+        <nav className="px-3 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="Categorías">
+          <button type="button" onClick={() => setSelectedCategory('TODOS')} className={chip(selectedCategory === 'TODOS')}>
+            {t('all')}
+          </button>
+          {hasDestacados && (
+            <button type="button" onClick={() => setSelectedCategory('DESTACADOS')} className={chip(selectedCategory === 'DESTACADOS')}>
+              {t('featured')}
+            </button>
+          )}
+          {categories.map((cat) => (
+            <button key={cat} type="button" onClick={() => setSelectedCategory(cat)} className={chip(selectedCategory === cat)}>
+              {catLabel(lang, cat)}
+            </button>
+          ))}
+        </nav>
+      </div>
+
+      <main className={`flex-1 w-full max-w-3xl mx-auto px-3 pt-3 space-y-5 ${cartBarVisible ? 'pb-4' : 'pb-6'}`}>
+        {statusCO.isPausedToday && (
+          <div className="p-3 r-card bg-amber-100 text-amber-950 border border-amber-300 text-[13px]">
+            <p className="font-extrabold">{t('pausedTitle')}</p>
+            {cliente.mensajePausa && <p className="mt-0.5">{cliente.mensajePausa}</p>}
+          </div>
+        )}
+
+        {filtered.length === 0 ? (
+          <div className="p-6 r-card border theme-border theme-card text-center space-y-3">
+            <p className="text-[15px] font-extrabold">{t('noResults')}</p>
             <button
               type="button"
               onClick={() => {
                 setSearchQuery('');
                 setSelectedCategory('TODOS');
               }}
-              className="tap-target px-5 py-2.5 rounded-xl text-sm font-extrabold bg-brand cursor-pointer"
+              className="tap-44 px-4 r-card bg-brand text-[14px] font-extrabold cursor-pointer"
             >
-              Ver toda la carta
+              {t('seeAll')}
             </button>
           </div>
         ) : (
-          groupedSections.map((sec) => (
-            <section key={sec.category} className="space-y-3">
-              <div className="flex items-baseline justify-between border-b theme-border pb-1.5">
-                <h2 className="text-xl font-extrabold">{sec.category}</h2>
-                <span className="text-xs font-bold theme-text-muted">
-                  {sec.items.length} {sec.items.length === 1 ? 'ítem' : 'ítems'}
-                </span>
-              </div>
+          sections.map((sec) => (
+            <section key={sec.category} className="space-y-2">
+              <h2 className="h-display text-[15px] font-extrabold theme-text-muted px-0.5">{sec.category}</h2>
 
-              {/* LAYOUT 1: LISTA COMPACTA (ideal restaurantes / cafeterías con muchos platos) */}
-              {isListLayout ? (
-                <div className="divide-y theme-border rounded-2xl border theme-border theme-card overflow-hidden">
-                  {sec.items.map((prod) => {
-                    const qtyInCart = getProductTotalQty(prod.id);
-                    const hasGroups =
-                      Array.isArray(prod.gruposOpciones) && prod.gruposOpciones.length > 0;
+              <div className={isList ? 'r-card border theme-border theme-card overflow-hidden divide-y theme-border' : 'grid grid-cols-1 md:grid-cols-2 gap-2.5'}>
+                {sec.items.map((prod) => {
+                  const hasGroups = Array.isArray(prod.gruposOpciones) && prod.gruposOpciones.length > 0;
+                  const qtyTotal = getProductTotalQty(prod.id);
+                  const sl = simpleLine(prod.id);
+                  const showImg = Boolean(prod.imagen_url) && !brokenImages[prod.id];
+                  const control = (
+                    <AddControl
+                      prod={prod}
+                      canOrder={canOrder}
+                      hasGroups={hasGroups}
+                      qtyTotal={qtyTotal}
+                      simpleLineKey={sl?.lineKey}
+                      onPlus={handlePlus}
+                      onMinus={decrementLine}
+                      t={t}
+                    />
+                  );
 
+                  if (isList) {
                     return (
                       <article
                         key={prod.id}
-                        className={`p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${
-                          !prod.disponible ? 'opacity-65' : ''
-                        }`}
+                        onClick={() => setActiveProduct(prod)}
+                        className={`p-3 flex items-center gap-3 cursor-pointer ${!prod.disponible ? 'opacity-60' : ''}`}
                       >
-                        <div
-                          className="min-w-0 flex-1 cursor-pointer"
-                          onClick={() => setActiveProductModal(prod)}
-                        >
-                          <div className="flex flex-wrap items-center gap-1.5 mb-1">
-                            {prod.destacado && (
-                              <span className="px-2 py-0.5 rounded-md text-xs font-extrabold bg-amber-400/25 text-amber-900 dark:text-amber-200">
-                                ★ Destacado
-                              </span>
-                            )}
-                            {!prod.disponible && (
-                              <span className="px-2 py-0.5 rounded-md text-xs font-extrabold bg-rose-500/20 text-rose-700 dark:text-rose-300">
-                                Agotado
-                              </span>
-                            )}
-                            {qtyInCart > 0 && (
-                              <span className="px-2 py-0.5 rounded-md text-xs font-extrabold bg-brand">
-                                {qtyInCart} en tu pedido
-                              </span>
-                            )}
-                          </div>
-
-                          <h3 className="text-base sm:text-lg font-extrabold leading-snug">
-                            {prod.nombre}
-                          </h3>
-
-                          {prod.descripcion && (
-                            <p className="mt-0.5 text-base theme-text-muted leading-snug">
-                              {prod.descripcion}
-                            </p>
+                        {showImg && (
+                          <img
+                            src={prod.imagen_url}
+                            alt=""
+                            loading="lazy"
+                            onError={() => setBrokenImages((p) => ({ ...p, [prod.id]: true }))}
+                            className="w-14 h-14 r-card object-cover border theme-border shrink-0"
+                          />
+                        )}
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap gap-1 mb-0.5">{badges(prod)}</div>
+                          <h3 className="h-display text-[15px] font-bold leading-snug">{pName(prod, lang)}</h3>
+                          {pDesc(prod, lang) && (
+                            <p className="text-[13px] theme-text-muted leading-snug line-clamp-2">{pDesc(prod, lang)}</p>
                           )}
-
-                          {hasGroups && (
-                            <p className="mt-1 text-xs font-bold text-brand">
-                              Personalizable: {prod.gruposOpciones.map((g) => g.nombre).join(' · ')}
-                            </p>
-                          )}
+                          <p className={`${priceCls} mt-0.5`}>{formatCOP(prod.precio)}</p>
                         </div>
-
-                        <div className="flex items-center justify-between sm:justify-end gap-3 shrink-0 pt-1 sm:pt-0">
-                          <span className="text-lg font-extrabold tabular-nums">
-                            {formatCOP(prod.precio)}
-                          </span>
-
-                          {canPlaceOrders && (
-                            <button
-                              type="button"
-                              disabled={!prod.disponible}
-                              onClick={() => handleTapProductAction(prod)}
-                              className="tap-target px-4 py-2.5 rounded-xl text-sm font-extrabold bg-brand disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-                            >
-                              {!prod.disponible ? (
-                                <span>Agotado</span>
-                              ) : (
-                                <>
-                                  <Plus className="w-4 h-4 stroke-[2.5]" />
-                                  <span>{hasGroups ? 'Elegir' : 'Agregar'}</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
+                        {control}
                       </article>
                     );
-                  })}
-                </div>
-              ) : (
-                /* LAYOUT 2: TARJETAS VISUALES CON FOTO */
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {sec.items.map((prod) => {
-                    const qtyInCart = getProductTotalQty(prod.id);
-                    const hasGroups =
-                      Array.isArray(prod.gruposOpciones) && prod.gruposOpciones.length > 0;
-                    const showImg = Boolean(prod.imagen_url) && !brokenImages[prod.id];
+                  }
 
-                    return (
-                      <article
-                        key={prod.id}
-                        className={`rounded-2xl border theme-card p-4 flex flex-col justify-between gap-3.5 ${
-                          qtyInCart > 0 ? 'border-brand border-2' : 'theme-border'
-                        } ${!prod.disponible ? 'opacity-70' : ''}`}
-                      >
-                        <div
-                          className="flex items-start justify-between gap-3.5 cursor-pointer"
-                          onClick={() => setActiveProductModal(prod)}
-                        >
-                          <div className="min-w-0 flex-1">
-                            <div className="flex flex-wrap items-center gap-1.5 mb-1.5">
-                              {prod.destacado && (
-                                <span className="px-2 py-0.5 rounded-md text-xs font-extrabold bg-amber-400/25 text-amber-900 dark:text-amber-200">
-                                  ★ Destacado
-                                </span>
-                              )}
-                              {!prod.disponible && (
-                                <span className="px-2 py-0.5 rounded-md text-xs font-extrabold bg-rose-500/20 text-rose-700 dark:text-rose-300">
-                                  Agotado
-                                </span>
-                              )}
-                            </div>
-
-                            <h3 className="text-lg font-extrabold leading-snug">
-                              {prod.nombre}
-                            </h3>
-
-                            {prod.descripcion && (
-                              <p className="mt-1 text-base theme-text-muted line-clamp-3 leading-snug">
-                                {prod.descripcion}
-                              </p>
-                            )}
-                          </div>
-
-                          <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl overflow-hidden border theme-border theme-muted shrink-0 flex items-center justify-center">
-                            {showImg ? (
-                              <img
-                                src={prod.imagen_url}
-                                alt={prod.nombre}
-                                loading="lazy"
-                                onError={() =>
-                                  setBrokenImages((prev) => ({ ...prev, [prod.id]: true }))
-                                }
-                                className={`w-full h-full object-cover ${
-                                  !prod.disponible ? 'grayscale' : ''
-                                }`}
-                              />
-                            ) : (
-                              <div className="w-full h-full bg-brand-soft flex flex-col items-center justify-center select-none">
-                                <span className="text-2xl">{cliente.logoEmoji || '🍽️'}</span>
-                                <span className="text-xs font-extrabold text-brand mt-0.5">
-                                  {getMonogram(prod.nombre)}
-                                </span>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-
-                        <div className="pt-3 border-t theme-border flex items-center justify-between gap-3">
+                  return (
+                    <article
+                      key={prod.id}
+                      onClick={() => setActiveProduct(prod)}
+                      className={`p-3 r-card border theme-card flex gap-3 cursor-pointer ${
+                        qtyTotal > 0 ? 'border-brand' : 'theme-border'
+                      } ${!prod.disponible ? 'opacity-60' : ''}`}
+                    >
+                      <div className="min-w-0 flex-1 flex flex-col">
+                        <div className="flex flex-wrap gap-1 mb-0.5">{badges(prod)}</div>
+                        <h3 className="h-display text-[15px] font-bold leading-snug">{pName(prod, lang)}</h3>
+                        {pDesc(prod, lang) && (
+                          <p className="mt-0.5 text-[13px] theme-text-muted leading-snug line-clamp-2">{pDesc(prod, lang)}</p>
+                        )}
+                        <div className="mt-auto pt-2 flex items-center justify-between gap-2">
                           <div>
-                            <span className="text-xl font-extrabold tabular-nums">
-                              {formatCOP(prod.precio)}
-                            </span>
-                            {hasGroups && (
-                              <span className="block text-xs font-bold text-brand">
-                                + Opciones disponibles
-                              </span>
-                            )}
+                            <p className={priceCls}>{formatCOP(prod.precio)}</p>
+                            {hasGroups && <p className="text-[11px] font-bold text-brand">{t('withOptions')}</p>}
                           </div>
-
-                          {canPlaceOrders && (
-                            <button
-                              type="button"
-                              disabled={!prod.disponible}
-                              onClick={() => handleTapProductAction(prod)}
-                              className="tap-target px-4 py-2.5 rounded-xl text-sm font-extrabold bg-brand disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed inline-flex items-center gap-1.5"
-                            >
-                              {!prod.disponible ? (
-                                <span>Agotado</span>
-                              ) : (
-                                <>
-                                  <Plus className="w-4 h-4 stroke-[2.5]" />
-                                  <span>
-                                    {qtyInCart > 0
-                                      ? `Agregar (${qtyInCart})`
-                                      : hasGroups
-                                      ? 'Personalizar'
-                                      : 'Agregar'}
-                                  </span>
-                                </>
-                              )}
-                            </button>
-                          )}
+                          {control}
                         </div>
-                      </article>
-                    );
-                  })}
-                </div>
-              )}
+                      </div>
+
+                      <div className="w-[92px] h-[92px] r-card overflow-hidden border theme-border theme-muted shrink-0 self-start">
+                        {showImg ? (
+                          <img
+                            src={prod.imagen_url}
+                            alt={prod.nombre}
+                            loading="lazy"
+                            onError={() => setBrokenImages((p) => ({ ...p, [prod.id]: true }))}
+                            className={`w-full h-full object-cover ${!prod.disponible ? 'grayscale' : ''}`}
+                          />
+                        ) : (
+                          <div className="w-full h-full bg-brand-soft text-brand flex items-center justify-center font-extrabold text-lg select-none">
+                            {getInitials(prod.nombre)}
+                          </div>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
             </section>
           ))
         )}
       </main>
 
-      {/* Pie limpio */}
-      <footer
-        className={`border-t theme-border theme-card px-4 py-6 text-sm theme-text-muted ${
-          canPlaceOrders && totalItems > 0 ? 'pb-28' : ''
-        }`}
-      >
-        <div className="max-w-4xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center justify-center gap-3">
-            <button
-              type="button"
-              onClick={() => onNavigate('/')}
-              className="font-bold hover:underline cursor-pointer"
-            >
-              CartaQR 2027
-            </button>
-            <span>·</span>
-            <button
-              type="button"
-              onClick={() => onNavigate(`/${slug}/carta`)}
-              className="font-bold text-brand hover:underline cursor-pointer"
-            >
-              Carta Física Imprimible
-            </button>
-            <span>·</span>
-            <button
-              type="button"
-              onClick={() => onNavigate(`/${slug}/qr`)}
-              className="font-bold hover:underline cursor-pointer"
-            >
-              Póster QR
-            </button>
-            <span>·</span>
-            <button
-              type="button"
-              onClick={() => onNavigate(`/${slug}/admin`)}
-              className="inline-flex items-center gap-1 font-bold hover:underline cursor-pointer"
-            >
-              <Lock className="w-3.5 h-3.5" />
-              <span>Dueño</span>
-            </button>
-          </div>
-
-          <span className="text-xs">Precios expresados en pesos colombianos (COP)</span>
-        </div>
+      <footer className={`border-t theme-border px-4 py-5 text-center text-[11px] theme-text-muted space-y-1.5 ${cartBarVisible ? 'pb-24' : ''}`}>
+        <p>
+          {t('pricesCop')} ·{' '}
+          <button type="button" onClick={() => onNavigate(`/${slug}/carta`)} className="underline cursor-pointer">
+            {t('cartaPdf')}
+          </button>{' '}
+          ·{' '}
+          <button type="button" onClick={() => onNavigate(`/${slug}/qr`)} className="underline cursor-pointer">
+            {t('qr')}
+          </button>
+        </p>
+        <p>{SIGNATURE}</p>
       </footer>
 
-      {/* Barra flotante inferior sólida cuando hay ítems */}
-      {canPlaceOrders && totalItems > 0 && (
-        <div className="fixed inset-x-0 bottom-0 z-40 p-3 sm:p-4 theme-bg border-t theme-border">
-          <div className="max-w-2xl mx-auto">
+      {cartBarVisible && (
+        <div className="fixed inset-x-0 bottom-0 z-40 p-3 theme-bg border-t theme-border">
+          <div className="max-w-3xl mx-auto">
             <button
               type="button"
               onClick={() => setIsCheckoutOpen(true)}
-              className="tap-target w-full flex items-center justify-between gap-3 px-5 py-3.5 rounded-2xl bg-brand font-extrabold text-base cursor-pointer"
+              className="w-full h-12 px-4 r-card bg-brand flex items-center justify-between gap-3 font-extrabold text-[15px] cursor-pointer"
             >
-              <div className="flex items-center gap-2.5">
+              <span className="flex items-center gap-2">
                 <ShoppingBag className="w-5 h-5" />
                 <span>
-                  Ver pedido ({totalItems} {totalItems === 1 ? 'ítem' : 'ítems'})
+                  {t('viewOrder')} ({totalItems} {totalItems === 1 ? t('itemOne') : t('itemMany')})
                 </span>
-              </div>
-              <span className="text-lg font-extrabold tabular-nums">
-                {formatCOP(subtotal)}
               </span>
+              <span className="tabular-nums">{formatCOP(subtotal)}</span>
             </button>
           </div>
         </div>
       )}
 
-      {/* Modal de opciones de producto / detalle con enlace directo */}
+      {infoOpen && <InfoSheet cliente={cliente} updatedAt={updatedAt} lang={lang} t={t} onClose={() => setInfoOpen(false)} />}
+
       <ProductOptionsModal
-        producto={activeProductModal}
+        producto={activeProduct}
         slug={slug}
-        canOrder={canPlaceOrders}
-        onClose={() => setActiveProductModal(null)}
+        canOrder={canOrder}
+        lang={lang}
+        t={t}
+        onClose={() => setActiveProduct(null)}
         onConfirmAdd={addConfiguredProduct}
       />
 
-      {/* Drawer de checkout colombiano */}
       <CheckoutDrawerModal
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
@@ -673,6 +605,11 @@ export function CatalogView({
         slug={slug}
         lines={lines}
         subtotal={subtotal}
+        t={t}
+        lineName={(l) => {
+          const p = prodMap.get(l.productId);
+          return p ? pName(p, lang) : l.nombre;
+        }}
         onIncrementLine={incrementLine}
         onDecrementLine={decrementLine}
         onRemoveLine={removeLine}

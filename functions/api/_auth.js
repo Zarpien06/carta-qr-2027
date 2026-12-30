@@ -296,6 +296,32 @@ export function sanitizeClientConfig(rawConfig, slug, fallbackBase = {}) {
   const rawModo = String(src.modoOperacion || base.modoOperacion || 'whatsapp').toLowerCase();
   const modoOperacion = ['solo_carta', 'whatsapp'].includes(rawModo) ? rawModo : 'whatsapp';
 
+  const rawTema = String(
+    src.temaPorDefecto ?? base.temaPorDefecto ?? (estilo === 'urbano' ? 'oscuro' : 'claro')
+  ).toLowerCase();
+  const temaPorDefecto = rawTema === 'oscuro' ? 'oscuro' : 'claro';
+
+  const permitirCambioTema =
+    src.permitirCambioTema !== undefined
+      ? Boolean(src.permitirCambioTema)
+      : base.permitirCambioTema !== undefined
+      ? Boolean(base.permitirCambioTema)
+      : true;
+
+  const bilingue =
+    src.bilingue !== undefined
+      ? Boolean(src.bilingue)
+      : base.bilingue !== undefined
+      ? Boolean(base.bilingue)
+      : false;
+
+  const mostrarBuscador =
+    src.mostrarBuscador !== undefined
+      ? Boolean(src.mostrarBuscador)
+      : base.mostrarBuscador !== undefined
+      ? Boolean(base.mostrarBuscador)
+      : true;
+
   const rawHex = String(src.colorPrimario || base.colorPrimario || '#D97706').trim();
   const colorPrimario = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(rawHex)
     ? rawHex.toUpperCase()
@@ -393,7 +419,9 @@ export function sanitizeClientConfig(rawConfig, slug, fallbackBase = {}) {
         id: String(p?.id || `${slug}-p-${idx + 1}`).trim(),
         categoria: (String(p?.categoria || '').trim() || 'Menú Principal').slice(0, 60),
         nombre: nombre.slice(0, 120),
+        nombreEn: String(p?.nombreEn || '').trim().slice(0, 120),
         descripcion: String(p?.descripcion || '').trim().slice(0, 360),
+        descripcionEn: String(p?.descripcionEn || '').trim().slice(0, 360),
         precio: cleanPrice(p?.precio),
         imagen_url: String(p?.imagen_url || '').trim().slice(0, 500),
         disponible: p?.disponible !== undefined ? Boolean(p.disponible) : true,
@@ -429,6 +457,10 @@ export function sanitizeClientConfig(rawConfig, slug, fallbackBase = {}) {
         .slice(0, 180),
     layout,
     estilo,
+    temaPorDefecto,
+    permitirCambioTema,
+    bilingue,
+    mostrarBuscador,
     colorPrimario,
     logoEmoji: (String(src.logoEmoji ?? base.logoEmoji ?? '🍽️').trim() || '🍽️').slice(0, 8),
     logoUrl: String(src.logoUrl ?? base.logoUrl ?? '').trim().slice(0, 500),

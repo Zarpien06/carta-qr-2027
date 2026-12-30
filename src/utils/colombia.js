@@ -54,12 +54,12 @@ export function normalizeWhatsappCO(rawPhone) {
 /**
  * Formatea fecha ISO de última actualización (`updated_at`) en zona horaria `America/Bogota`.
  */
-export function formatUpdatedAtCO(isoString) {
+export function formatUpdatedAtCO(isoString, locale = 'es-CO') {
   if (!isoString) return 'Actualizado recientemente';
   try {
     const date = new Date(isoString);
     if (Number.isNaN(date.getTime())) return 'Actualizado recientemente';
-    return new Intl.DateTimeFormat('es-CO', {
+    return new Intl.DateTimeFormat(locale, {
       timeZone: 'America/Bogota',
       day: 'numeric',
       month: 'short',

@@ -1,251 +1,143 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, Link2, Minus, Plus, X } from 'lucide-react';
 import { formatCOP } from '../utils/colombia';
+import { pDesc, pName } from '../utils/i18n';
 
-export function ProductOptionsModal({
-  producto,
-  slug,
-  canOrder,
-  onClose,
-  onConfirmAdd,
-}) {
-  const grupos = useMemo(
-    () => (Array.isArray(producto?.gruposOpciones) ? producto.gruposOpciones : []),
-    [producto]
-  );
-
-  // Estado: mapa groupIndex -> array de nombres de opción seleccionados
+export function ProductOptionsModal({ producto, slug, canOrder, lang, t, onClose, onConfirmAdd }) {
+  const grupos = useMemo(() => (Array.isArray(producto?.gruposOpciones) ? producto.gruposOpciones : []), [producto]);
   const [selections, setSelections] = useState({});
   const [qty, setQty] = useState(1);
   const [copiedLink, setCopiedLink] = useState(false);
 
   useEffect(() => {
-    if (!producto) return;
-    // Preseleccionar la primera opción solo si el grupo es obligatorio de 1 opción exacta?
-    // Mejor dejar que el usuario elija conscientemente para evitar errores de pedido.
     setSelections({});
     setQty(1);
   }, [producto]);
 
   useEffect(() => {
     if (!producto) return undefined;
-    const prevOverflow = document.body.style.overflow;
+    const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
+    const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prev;
       window.removeEventListener('keydown', onKey);
     };
   }, [producto, onClose]);
 
   if (!producto) return null;
 
-  const toggleOption = (groupIdx, group, optName) => {
+  const toggleOption = (gIdx, group, name) => {
     setSelections((prev) => {
-      const current = prev[groupIdx] || [];
-      const exists = current.includes(optName);
-
-      // Comportamiento radio cuando max === 1
+      const cur = prev[gIdx] || [];
+      const exists = cur.includes(name);
       if (group.max === 1) {
-        if (exists && !group.obligatorio) {
-          return { ...prev, [groupIdx]: [] };
-        }
-        return { ...prev, [groupIdx]: [optName] };
+        if (exists && !group.obligatorio) return { ...prev, [gIdx]: [] };
+        return { ...prev, [gIdx]: [name] };
       }
-
-      if (exists) {
-        return { ...prev, [groupIdx]: current.filter((n) => n !== optName) };
-      }
-      if (current.length >= group.max) {
-        return prev;
-      }
-      return { ...prev, [groupIdx]: [...current, optName] };
+      if (exists) return { ...prev, [gIdx]: cur.filter((n) => n !== name) };
+      if (cur.length >= group.max) return prev;
+      return { ...prev, [gIdx]: [...cur, name] };
     });
   };
 
-  // Validar todos los grupos obligatorios / mínimos
   const missingGroups = grupos.filter((g, idx) => {
-    const count = (selections[idx] || []).length;
-    const requiredMin = g.obligatorio ? Math.max(1, g.min || 1) : g.min || 0;
-    return count < requiredMin;
+    const need = g.obligatorio ? Math.max(1, g.min || 1) : g.min || 0;
+    return (selections[idx] || []).length < need;
   });
 
-  const selectedOptionsList = [];
+  const selectedList = [];
   grupos.forEach((g, idx) => {
-    const chosenNames = selections[idx] || [];
-    (g.opciones || []).forEach((opt) => {
-      if (chosenNames.includes(opt.nombre)) {
-        selectedOptionsList.push({
-          grupo: g.nombre,
-          nombre: opt.nombre,
-          precio: Number(opt.precio) || 0,
-        });
-      }
+    const chosen = selections[idx] || [];
+    (g.opciones || []).forEach((o) => {
+      if (chosen.includes(o.nombre)) selectedList.push({ grupo: g.nombre, nombre: o.nombre, precio: Number(o.precio) || 0 });
     });
   });
 
-  const optionsExtra = selectedOptionsList.reduce((s, o) => s + o.precio, 0);
-  const unitTotal = (Number(producto.precio) || 0) + optionsExtra;
-  const totalForQty = unitTotal * qty;
+  const unit = (Number(producto.precio) || 0) + selectedList.reduce((s, o) => s + o.precio, 0);
 
-  const handleCopyProductLink = async () => {
+  const copyLink = async () => {
     try {
-      const link = `${window.location.origin}/${encodeURIComponent(slug)}?p=${encodeURIComponent(
-        producto.id
-      )}`;
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(`${window.location.origin}/${encodeURIComponent(slug)}?p=${encodeURIComponent(producto.id)}`);
       setCopiedLink(true);
       setTimeout(() => setCopiedLink(false), 2000);
     } catch {
-      // Ignorar
+      // ignorar
     }
   };
 
   const handleAdd = () => {
     if (!canOrder || !producto.disponible || missingGroups.length > 0) return;
-    onConfirmAdd(producto, selectedOptionsList, qty);
+    onConfirmAdd(producto, selectedList, qty);
     onClose();
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/70"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="product-modal-title"
-    >
-      <div className="w-full sm:max-w-lg max-h-[92vh] flex flex-col rounded-t-3xl sm:rounded-3xl theme-card border theme-border overflow-hidden">
-        {/* Cabecera */}
-        <div className="flex items-center justify-between gap-2 px-5 py-4 border-b theme-border">
-          <div className="min-w-0">
-            <span className="text-xs font-bold uppercase tracking-wider text-brand">
-              {producto.categoria}
-            </span>
-            <h2 id="product-modal-title" className="text-lg font-extrabold truncate">
-              {producto.nombre}
-            </h2>
-          </div>
-
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60" onClick={onClose} role="dialog" aria-modal="true">
+      <div
+        className="w-full sm:max-w-lg max-h-[92vh] flex flex-col theme-card border theme-border overflow-hidden rounded-t-[20px] sm:rounded-[20px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b theme-border">
+          <h2 className="h-display text-[17px] font-extrabold leading-tight truncate">{pName(producto, lang)}</h2>
           <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={handleCopyProductLink}
-              className="tap-target px-3 rounded-xl text-xs font-bold theme-muted border theme-border inline-flex items-center gap-1.5 cursor-pointer"
-              title="Copiar enlace directo a este producto"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="w-4 h-4 text-emerald-600" />
-                  <span>Copiado</span>
-                </>
-              ) : (
-                <>
-                  <Link2 className="w-4 h-4" />
-                  <span>Enlace</span>
-                </>
-              )}
+            <button type="button" onClick={copyLink} className="h-10 px-3 r-card theme-muted border theme-border text-[12px] font-bold inline-flex items-center gap-1.5 cursor-pointer">
+              {copiedLink ? <Check className="w-4 h-4" /> : <Link2 className="w-4 h-4" />}
+              <span>{copiedLink ? t('copied') : t('link')}</span>
             </button>
-
-            <button
-              type="button"
-              onClick={onClose}
-              className="tap-target w-12 h-12 rounded-xl theme-muted flex items-center justify-center cursor-pointer"
-              aria-label="Cerrar"
-            >
+            <button type="button" onClick={onClose} aria-label={t('close')} className="w-10 h-10 r-card theme-muted flex items-center justify-center cursor-pointer">
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Cuerpo con descripción y grupos de opciones */}
-        <div className="flex-1 overflow-y-auto px-5 py-4 space-y-5">
+        <div className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
           {producto.imagen_url && (
-            <img
-              src={producto.imagen_url}
-              alt={producto.nombre}
-              loading="lazy"
-              className="w-full h-48 object-cover rounded-2xl border theme-border"
-            />
+            <img src={producto.imagen_url} alt={producto.nombre} loading="lazy" className="w-full h-40 object-cover r-card border theme-border" />
           )}
-
           <div className="space-y-1">
-            <p className="text-xl font-extrabold text-brand">
-              Precio base: {formatCOP(producto.precio)}
+            <p className="text-[17px] font-extrabold text-brand">
+              {t('basePrice')}: {formatCOP(producto.precio)}
             </p>
-            {producto.descripcion && (
-              <p className="text-base theme-text-muted leading-relaxed">
-                {producto.descripcion}
-              </p>
-            )}
+            {pDesc(producto, lang) && <p className="text-[15px] theme-text-muted leading-relaxed">{pDesc(producto, lang)}</p>}
           </div>
 
-          {grupos.map((grupo, gIdx) => {
-            const selectedInGroup = selections[gIdx] || [];
-            const reqMin = grupo.obligatorio ? Math.max(1, grupo.min || 1) : grupo.min || 0;
-            const isSatisfied = selectedInGroup.length >= reqMin;
-
+          {grupos.map((g, gIdx) => {
+            const chosen = selections[gIdx] || [];
+            const need = g.obligatorio ? Math.max(1, g.min || 1) : g.min || 0;
+            const ok = chosen.length >= need;
             return (
-              <div
-                key={`${grupo.nombre}-${gIdx}`}
-                className="rounded-2xl border theme-border p-4 space-y-3"
-              >
+              <div key={`${g.nombre}-${gIdx}`} className="r-card border theme-border p-3 space-y-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <h3 className="text-base font-extrabold">{grupo.nombre}</h3>
-                    <p className="text-xs theme-text-muted font-semibold">
-                      {grupo.max === 1
-                        ? 'Selecciona 1 opción'
-                        : `Puedes elegir hasta ${grupo.max} opciones`}
-                    </p>
+                    <h3 className="text-[15px] font-extrabold">{g.nombre}</h3>
+                    <p className="text-[12px] theme-text-muted">{g.max === 1 ? t('pick1') : t('pickUpTo', { n: g.max })}</p>
                   </div>
-
-                  <span
-                    className={`px-2.5 py-1 rounded-full text-xs font-extrabold ${
-                      grupo.obligatorio
-                        ? isSatisfied
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-amber-500 text-slate-950'
-                        : 'theme-muted theme-text-muted'
-                    }`}
-                  >
-                    {grupo.obligatorio ? (isSatisfied ? 'Listo' : 'Obligatorio') : 'Opcional'}
+                  <span className={`px-2 py-0.5 r-chip text-[11px] font-extrabold ${g.obligatorio ? (ok ? 'bg-emerald-600 text-white' : 'bg-amber-400 text-[#111]') : 'theme-muted theme-text-muted'}`}>
+                    {g.obligatorio ? (ok ? t('ready') : t('required')) : t('optional')}
                   </span>
                 </div>
-
-                <div className="space-y-2">
-                  {(grupo.opciones || []).map((opt) => {
-                    const checked = selectedInGroup.includes(opt.nombre);
-                    const disabledMax =
-                      !checked && grupo.max > 1 && selectedInGroup.length >= grupo.max;
-
+                <div className="space-y-1.5">
+                  {(g.opciones || []).map((o) => {
+                    const checked = chosen.includes(o.nombre);
+                    const blocked = !checked && g.max > 1 && chosen.length >= g.max;
                     return (
                       <button
-                        key={opt.nombre}
+                        key={o.nombre}
                         type="button"
-                        disabled={disabledMax || !producto.disponible}
-                        onClick={() => toggleOption(gIdx, grupo, opt.nombre)}
-                        className={`tap-target w-full flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl border text-left transition cursor-pointer disabled:opacity-50 ${
-                          checked
-                            ? 'border-brand bg-brand-soft font-bold'
-                            : 'theme-border theme-muted'
-                        }`}
+                        disabled={blocked || !producto.disponible}
+                        onClick={() => toggleOption(gIdx, g, o.nombre)}
+                        className={`w-full min-h-11 px-3 py-2 r-card border flex items-center justify-between gap-3 text-left cursor-pointer disabled:opacity-50 ${checked ? 'border-brand bg-brand-soft font-bold' : 'theme-border theme-muted'}`}
                       >
-                        <div className="flex items-center gap-3 min-w-0">
-                          <span
-                            className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${
-                              checked ? 'bg-brand border-brand' : 'border-slate-400'
-                            }`}
-                          >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <span className={`w-5 h-5 rounded-md border flex items-center justify-center shrink-0 ${checked ? 'bg-brand border-brand' : 'theme-border'}`}>
                             {checked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
                           </span>
-                          <span className="text-base leading-snug">{opt.nombre}</span>
-                        </div>
-
-                        <span className="text-sm font-extrabold shrink-0 tabular-nums">
-                          {opt.precio > 0 ? `+${formatCOP(opt.precio)}` : 'Incluido'}
+                          <span className="text-[14px] leading-snug">{o.nombre}</span>
+                        </span>
+                        <span className="text-[13px] font-extrabold tabular-nums shrink-0">
+                          {o.precio > 0 ? `+${formatCOP(o.precio)}` : t('included')}
                         </span>
                       </button>
                     );
@@ -256,47 +148,28 @@ export function ProductOptionsModal({
           })}
         </div>
 
-        {/* Pie de confirmación (oculto en modo solo_carta) */}
         {canOrder && (
-          <div className="px-5 py-4 border-t theme-border theme-muted space-y-3">
+          <div className="px-4 py-3 border-t theme-border theme-muted space-y-2">
             {missingGroups.length > 0 && producto.disponible && (
-              <p className="text-xs font-bold text-amber-600 dark:text-amber-400">
-                Falta elegir: {missingGroups.map((g) => g.nombre).join(', ')}
-              </p>
+              <p className="text-[12px] font-bold text-amber-600">{t('missing', { list: missingGroups.map((g) => g.nombre).join(', ') })}</p>
             )}
-
-            <div className="flex items-center gap-3">
-              <div className="inline-flex items-center rounded-xl border theme-border theme-card">
-                <button
-                  type="button"
-                  onClick={() => setQty((q) => Math.max(1, q - 1))}
-                  className="tap-target w-12 h-12 flex items-center justify-center cursor-pointer"
-                  aria-label="Restar cantidad"
-                >
+            <div className="flex items-center gap-2.5">
+              <div className="inline-flex items-center r-card border theme-border theme-card">
+                <button type="button" onClick={() => setQty((q) => Math.max(1, q - 1))} className="tap-44 flex items-center justify-center cursor-pointer" aria-label="-">
                   <Minus className="w-4 h-4" />
                 </button>
-                <span className="w-9 text-center text-base font-extrabold tabular-nums">
-                  {qty}
-                </span>
-                <button
-                  type="button"
-                  onClick={() => setQty((q) => q + 1)}
-                  className="tap-target w-12 h-12 flex items-center justify-center cursor-pointer"
-                  aria-label="Sumar cantidad"
-                >
+                <span className="w-8 text-center text-[15px] font-extrabold tabular-nums">{qty}</span>
+                <button type="button" onClick={() => setQty((q) => q + 1)} className="tap-44 flex items-center justify-center cursor-pointer" aria-label="+">
                   <Plus className="w-4 h-4" />
                 </button>
               </div>
-
               <button
                 type="button"
                 disabled={!producto.disponible || missingGroups.length > 0}
                 onClick={handleAdd}
-                className="tap-target flex-1 px-4 py-3.5 rounded-xl text-base font-extrabold bg-brand disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
+                className="flex-1 h-11 px-3 r-card bg-brand text-[15px] font-extrabold disabled:opacity-45 cursor-pointer disabled:cursor-not-allowed"
               >
-                {!producto.disponible
-                  ? 'Producto agotado'
-                  : `Agregar · ${formatCOP(totalForQty)}`}
+                {!producto.disponible ? t('soldOut') : t('addFor', { price: formatCOP(unit * qty) })}
               </button>
             </div>
           </div>

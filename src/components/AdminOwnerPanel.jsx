@@ -24,6 +24,7 @@ import { applyBrandColor, formatCOP, parseCleanCOP } from '../utils/colombia';
 const COLOR_SWATCHES = ['#EA580C', '#9A3412', '#E11D48', '#0F766E', '#2563EB', '#16A34A'];
 
 function deepCloneConfig(cfg) {
+  const estilo = cfg?.estilo || 'claro';
   return JSON.parse(
     JSON.stringify({
       nombre: cfg?.nombre || '',
@@ -39,9 +40,15 @@ function deepCloneConfig(cfg) {
         cfg?.mensajePausa ||
         'En este momento tenemos alta demanda. Reanudamos pedidos en breve.',
       layout: cfg?.layout || 'tarjetas',
-      estilo: cfg?.estilo || 'claro',
+      estilo,
+      temaPorDefecto:
+        cfg?.temaPorDefecto || (estilo === 'urbano' ? 'oscuro' : 'claro'),
+      permitirCambioTema:
+        cfg?.permitirCambioTema !== undefined ? Boolean(cfg.permitirCambioTema) : true,
+      bilingue: Boolean(cfg?.bilingue),
+      mostrarBuscador:
+        cfg?.mostrarBuscador !== undefined ? Boolean(cfg.mostrarBuscador) : true,
       colorPrimario: cfg?.colorPrimario || '#EA580C',
-      logoEmoji: cfg?.logoEmoji || '🍽️',
       logoUrl: cfg?.logoUrl || '',
       bannerUrl: cfg?.bannerUrl || '',
       modoOperacion: cfg?.modoOperacion || 'whatsapp',
@@ -451,8 +458,8 @@ export function AdminOwnerPanel({
   // PANTALLA DE LOGIN CON PIN DE 6 DÍGITOS (COOKIE HTTPONLY)
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-3xl bg-slate-900 border border-slate-800 p-6 space-y-5">
+      <div className="min-h-screen bg-[#0F0F0F] text-white flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-3xl bg-[#181818] border border-[#262626] p-6 space-y-5">
           <div className="text-center space-y-1.5">
             <div className="w-14 h-14 mx-auto rounded-2xl bg-orange-500/15 text-orange-400 flex items-center justify-center">
               <Lock className="w-6 h-6" />
@@ -486,7 +493,7 @@ export function AdminOwnerPanel({
                     if (authError) setAuthError('');
                   }}
                   placeholder="••••••"
-                  className="tap-target w-full pl-11 pr-4 py-3 rounded-xl text-center text-2xl font-extrabold tracking-[0.35em] bg-slate-950 border border-slate-700 focus:outline-none focus:border-orange-500"
+                  className="tap-target w-full pl-11 pr-4 py-3 rounded-xl text-center text-2xl font-extrabold tracking-[0.35em] bg-[#0F0F0F] border border-[#333333] focus:outline-none focus:border-orange-500"
                 />
               </div>
               {authError && (
@@ -525,25 +532,25 @@ export function AdminOwnerPanel({
 
   // PANEL DE DUEÑO CON BORRADOR LOCAL
   return (
-    <div className="min-h-screen bg-slate-100 text-slate-950 pb-28">
+    <div className="min-h-screen bg-[#F6F6F6] text-[#111111] pb-28">
       {/* Cabecera */}
-      <header className="sticky top-0 z-30 bg-slate-900 text-white border-b border-slate-800 px-4 py-3">
+      <header className="sticky top-0 z-30 bg-[#111111] text-white border-b border-[#262626] px-4 py-3">
         <div className="max-w-4xl mx-auto space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2.5 min-w-0">
               <button
                 type="button"
                 onClick={() => onNavigate(`/${slug}`)}
-                className="tap-target w-11 h-11 rounded-xl bg-slate-800 flex items-center justify-center cursor-pointer"
+                className="tap-target w-11 h-11 rounded-xl bg-[#1F1F1F] flex items-center justify-center cursor-pointer"
                 title="Abrir menú público"
               >
                 <ArrowLeft className="w-5 h-5" />
               </button>
               <div className="min-w-0">
                 <h1 className="text-base sm:text-lg font-extrabold truncate">
-                  {draft.logoEmoji} {draft.nombre}
+                  {draft.nombre}
                 </h1>
-                <p className="text-xs text-slate-400">
+                <p className="text-xs text-neutral-400">
                   Versión publicada: <strong>v{version}</strong>
                 </p>
               </div>
@@ -553,7 +560,7 @@ export function AdminOwnerPanel({
               <button
                 type="button"
                 onClick={() => onNavigate(`/${slug}/carta`)}
-                className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-[#1F1F1F] hover:bg-[#2A2A2A] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <FileText className="w-4 h-4 text-orange-400" />
                 <span className="hidden sm:inline">Carta Física</span>
@@ -562,7 +569,7 @@ export function AdminOwnerPanel({
               <button
                 type="button"
                 onClick={() => onNavigate(`/${slug}/qr`)}
-                className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-[#1F1F1F] hover:bg-[#2A2A2A] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <QrCode className="w-4 h-4 text-orange-400" />
                 <span>QR</span>
@@ -571,7 +578,7 @@ export function AdminOwnerPanel({
               <button
                 type="button"
                 onClick={() => onNavigate(`/${slug}`)}
-                className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-800 hover:bg-slate-700 inline-flex items-center gap-1.5 cursor-pointer"
+                className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-[#1F1F1F] hover:bg-[#2A2A2A] inline-flex items-center gap-1.5 cursor-pointer"
               >
                 <Eye className="w-4 h-4" />
                 <span className="hidden sm:inline">Ver</span>
@@ -580,7 +587,7 @@ export function AdminOwnerPanel({
               <button
                 type="button"
                 onClick={handleLogout}
-                className="tap-target w-11 h-11 rounded-xl bg-slate-800 hover:bg-rose-900/60 text-slate-300 flex items-center justify-center cursor-pointer"
+                className="tap-target w-11 h-11 rounded-xl bg-[#1F1F1F] hover:bg-rose-900/60 text-neutral-300 flex items-center justify-center cursor-pointer"
                 title="Cerrar sesión"
               >
                 <LogOut className="w-4 h-4" />
@@ -603,7 +610,7 @@ export function AdminOwnerPanel({
                 className={`tap-target py-2 px-3 rounded-xl text-xs sm:text-sm font-extrabold cursor-pointer ${
                   tab === t.id
                     ? 'bg-orange-600 text-white'
-                    : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                    : 'bg-[#1F1F1F] text-neutral-300 hover:bg-[#2A2A2A]'
                 }`}
               >
                 {t.label}
@@ -666,7 +673,7 @@ export function AdminOwnerPanel({
               <button
                 type="button"
                 onClick={addProduct}
-                className="tap-target px-5 py-3 rounded-xl text-sm font-extrabold bg-slate-900 text-white inline-flex items-center justify-center gap-2 cursor-pointer"
+                className="tap-target px-5 py-3 rounded-xl text-sm font-extrabold bg-[#111111] text-white inline-flex items-center justify-center gap-2 cursor-pointer"
               >
                 <Plus className="w-4 h-4" />
                 <span>Nuevo producto</span>
@@ -770,7 +777,7 @@ export function AdminOwnerPanel({
                         <button
                           type="button"
                           onClick={() => setExpandedProdId(isOpen ? null : prod.id)}
-                          className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-slate-900 text-white inline-flex items-center gap-1 cursor-pointer"
+                          className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-[#111111] text-white inline-flex items-center gap-1 cursor-pointer"
                         >
                           <span>Opciones ({prod.gruposOpciones?.length || 0})</span>
                           {isOpen ? <ChevronUp className="w-4 h-4" /> : <ChevronDown className="w-4 h-4" />}
@@ -778,13 +785,13 @@ export function AdminOwnerPanel({
                       </div>
                     </div>
 
-                    {/* Editor expandible: Descripción, URL imagen y Grupos de Opciones */}
+                    {/* Editor expandible: Descripción, traducción opcional EN, URL imagen y Grupos de Opciones */}
                     {isOpen && (
-                      <div className="pt-3 border-t border-slate-200 space-y-4">
+                      <div className="pt-3 border-t border-neutral-200 space-y-4">
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                           <div>
-                            <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
-                              Descripción
+                            <label className="block text-xs font-extrabold uppercase text-neutral-600 mb-1">
+                              Descripción (ES)
                             </label>
                             <textarea
                               rows={2}
@@ -792,11 +799,11 @@ export function AdminOwnerPanel({
                               onChange={(e) =>
                                 updateProd(prod.id, { descripcion: e.target.value })
                               }
-                              className="w-full px-3 py-2 rounded-xl text-base bg-slate-50 border border-slate-300"
+                              className="w-full px-3 py-2 rounded-xl text-base bg-neutral-50 border border-neutral-300"
                             />
                           </div>
                           <div>
-                            <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
+                            <label className="block text-xs font-extrabold uppercase text-neutral-600 mb-1">
                               URL de Foto externa (opcional)
                             </label>
                             <input
@@ -806,10 +813,43 @@ export function AdminOwnerPanel({
                                 updateProd(prod.id, { imagen_url: e.target.value })
                               }
                               placeholder="https://..."
-                              className="tap-target w-full px-3 py-2 rounded-xl text-base bg-slate-50 border border-slate-300"
+                              className="tap-target w-full px-3 py-2 rounded-xl text-base bg-neutral-50 border border-neutral-300"
                             />
                           </div>
                         </div>
+
+                        {draft.bilingue && (
+                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 p-3 rounded-xl bg-neutral-50 border border-neutral-200">
+                            <div>
+                              <label className="block text-xs font-extrabold uppercase text-neutral-600 mb-1">
+                                Nombre en inglés (opcional)
+                              </label>
+                              <input
+                                type="text"
+                                value={prod.nombreEn || ''}
+                                onChange={(e) =>
+                                  updateProd(prod.id, { nombreEn: e.target.value })
+                                }
+                                placeholder={prod.nombre}
+                                className="tap-target w-full px-3 py-2 rounded-xl text-sm bg-white border border-neutral-300"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-extrabold uppercase text-neutral-600 mb-1">
+                                Descripción en inglés (opcional)
+                              </label>
+                              <input
+                                type="text"
+                                value={prod.descripcionEn || ''}
+                                onChange={(e) =>
+                                  updateProd(prod.id, { descripcionEn: e.target.value })
+                                }
+                                placeholder="English description..."
+                                className="tap-target w-full px-3 py-2 rounded-xl text-sm bg-white border border-neutral-300"
+                              />
+                            </div>
+                          </div>
+                        )}
 
                         {/* Grupos de Opciones / Combos / Adiciones */}
                         <div className="space-y-3">
@@ -1119,7 +1159,7 @@ export function AdminOwnerPanel({
                 <button
                   type="button"
                   onClick={addDeliveryZone}
-                  className="tap-target px-4 py-2.5 rounded-xl text-xs font-extrabold bg-slate-900 text-white inline-flex items-center gap-1.5 cursor-pointer"
+                  className="tap-target px-4 py-2.5 rounded-xl text-xs font-extrabold bg-[#111111] text-white inline-flex items-center gap-1.5 cursor-pointer"
                 >
                   <Plus className="w-4 h-4" />
                   <span>Agregar zona</span>
@@ -1203,19 +1243,19 @@ export function AdminOwnerPanel({
             </div>
 
             <div>
-              <h2 className="text-lg font-extrabold mb-2">Estilo visual (3 ambientes)</h2>
+              <h2 className="text-lg font-extrabold mb-2">Estilo tipográfico y acabado (3 ambientes)</h2>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 {[
-                  { id: 'urbano', title: 'Urbano Oscuro', bg: '#0f172a', fg: '#f8fafc' },
-                  { id: 'claro', title: 'Claro Moderno', bg: '#f8fafc', fg: '#0f172a' },
-                  { id: 'editorial', title: 'Editorial Crema', bg: '#faf5ec', fg: '#261c14' },
+                  { id: 'urbano', title: 'Urbano', bg: '#0F0F0F', fg: '#F5F5F5' },
+                  { id: 'claro', title: 'Claro Moderno', bg: '#FFFFFF', fg: '#111111' },
+                  { id: 'editorial', title: 'Editorial Papel', bg: '#F8F5F0', fg: '#241C14' },
                 ].map((s) => (
                   <button
                     key={s.id}
                     type="button"
                     onClick={() => markChanged((p) => ({ ...p, estilo: s.id }))}
                     className={`tap-target p-3.5 rounded-xl border-2 text-left cursor-pointer ${
-                      draft.estilo === s.id ? 'border-orange-600' : 'border-slate-300'
+                      draft.estilo === s.id ? 'border-orange-600' : 'border-neutral-300'
                     }`}
                     style={{ backgroundColor: s.bg, color: s.fg }}
                   >
@@ -1223,6 +1263,96 @@ export function AdminOwnerPanel({
                     <p className="text-xs opacity-80">Alto contraste móvil</p>
                   </button>
                 ))}
+              </div>
+            </div>
+
+            {/* Controles por tienda: temaPorDefecto, permitirCambioTema, bilingue, mostrarBuscador */}
+            <div className="pt-2 border-t border-neutral-200 space-y-3">
+              <h2 className="text-lg font-extrabold">Controles del encabezado y experiencia</h2>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-xl border border-neutral-300 bg-neutral-50 space-y-2">
+                  <span className="block text-xs font-extrabold uppercase text-neutral-600">
+                    Tema inicial de la tienda
+                  </span>
+                  <div className="grid grid-cols-2 gap-2">
+                    {[
+                      { id: 'claro', label: 'Modo Claro' },
+                      { id: 'oscuro', label: 'Modo Oscuro' },
+                    ].map((opt) => (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => markChanged((p) => ({ ...p, temaPorDefecto: opt.id }))}
+                        className={`h-10 px-3 rounded-lg text-xs font-extrabold border cursor-pointer ${
+                          draft.temaPorDefecto === opt.id
+                            ? 'bg-[#111111] text-white border-[#111111]'
+                            : 'bg-white text-[#111111] border-neutral-300'
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-neutral-300 bg-neutral-50 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-extrabold">Permitir cambio Claro / Oscuro</p>
+                    <p className="text-xs text-neutral-600">Muestra el botón de tema al visitante</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      markChanged((p) => ({ ...p, permitirCambioTema: !p.permitirCambioTema }))
+                    }
+                    className={`h-10 px-3.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+                      draft.permitirCambioTema
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-neutral-200 text-neutral-700'
+                    }`}
+                  >
+                    {draft.permitirCambioTema ? 'Activo' : 'Oculto'}
+                  </button>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-neutral-300 bg-neutral-50 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-extrabold">Menú bilingüe (ES / EN)</p>
+                    <p className="text-xs text-neutral-600">Activa selector de idioma inglés</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => markChanged((p) => ({ ...p, bilingue: !p.bilingue }))}
+                    className={`h-10 px-3.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+                      draft.bilingue
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-neutral-200 text-neutral-700'
+                    }`}
+                  >
+                    {draft.bilingue ? 'Activo' : 'Inactivo'}
+                  </button>
+                </div>
+
+                <div className="p-3.5 rounded-xl border border-neutral-300 bg-neutral-50 flex items-center justify-between gap-3">
+                  <div>
+                    <p className="text-sm font-extrabold">Buscador con lupa</p>
+                    <p className="text-xs text-neutral-600">Ícono compacto desplegable</p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      markChanged((p) => ({ ...p, mostrarBuscador: !p.mostrarBuscador }))
+                    }
+                    className={`h-10 px-3.5 rounded-lg text-xs font-extrabold cursor-pointer ${
+                      draft.mostrarBuscador
+                        ? 'bg-emerald-600 text-white'
+                        : 'bg-neutral-200 text-neutral-700'
+                    }`}
+                  >
+                    {draft.mostrarBuscador ? 'Visible' : 'Oculto'}
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1360,25 +1490,16 @@ export function AdminOwnerPanel({
                 </div>
               </div>
               <div>
-                <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
-                  Emoji / URL Logo (opcional)
+                <label className="block text-xs font-extrabold uppercase text-neutral-600 mb-1">
+                  URL Logo de imagen (opcional)
                 </label>
-                <div className="flex gap-2">
-                  <input
-                    type="text"
-                    maxLength={4}
-                    value={draft.logoEmoji}
-                    onChange={(e) => markChanged((p) => ({ ...p, logoEmoji: e.target.value }))}
-                    className="tap-target w-16 text-center text-xl rounded-xl bg-slate-50 border border-slate-300"
-                  />
-                  <input
-                    type="url"
-                    value={draft.logoUrl}
-                    onChange={(e) => markChanged((p) => ({ ...p, logoUrl: e.target.value }))}
-                    placeholder="https://... (logo)"
-                    className="tap-target flex-1 px-3 py-2.5 rounded-xl text-base bg-slate-50 border border-slate-300"
-                  />
-                </div>
+                <input
+                  type="url"
+                  value={draft.logoUrl}
+                  onChange={(e) => markChanged((p) => ({ ...p, logoUrl: e.target.value }))}
+                  placeholder="https://... (si está vacío usa iniciales)"
+                  className="tap-target w-full px-3.5 py-2.5 rounded-xl text-base bg-neutral-50 border border-neutral-300"
+                />
               </div>
               <div>
                 <label className="block text-xs font-extrabold uppercase text-slate-600 mb-1">
@@ -1408,7 +1529,7 @@ export function AdminOwnerPanel({
                 <button
                   type="button"
                   onClick={() => onNavigate(`/${slug}/carta`)}
-                  className="tap-target px-4 py-3 rounded-xl text-base font-extrabold bg-slate-900 text-white inline-flex items-center justify-center gap-2 cursor-pointer"
+                  className="tap-target px-4 py-3 rounded-xl text-base font-extrabold bg-[#111111] text-white inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <FileText className="w-5 h-5 text-orange-400" />
                   <span>Abrir Carta Física PDF</span>
@@ -1416,7 +1537,7 @@ export function AdminOwnerPanel({
                 <button
                   type="button"
                   onClick={() => onNavigate(`/${slug}/qr`)}
-                  className="tap-target px-4 py-3 rounded-xl text-base font-extrabold bg-slate-900 text-white inline-flex items-center justify-center gap-2 cursor-pointer"
+                  className="tap-target px-4 py-3 rounded-xl text-base font-extrabold bg-[#111111] text-white inline-flex items-center justify-center gap-2 cursor-pointer"
                 >
                   <QrCode className="w-5 h-5 text-orange-400" />
                   <span>Abrir Póster QR</span>
@@ -1469,7 +1590,7 @@ export function AdminOwnerPanel({
       </main>
 
       {/* Barra fija inferior de Publicación en Borrador */}
-      <div className="fixed inset-x-0 bottom-0 z-40 bg-slate-900 text-white border-t border-slate-800 p-3 sm:p-4">
+      <div className="fixed inset-x-0 bottom-0 z-40 bg-[#111111] text-white border-t border-[#262626] p-3 sm:p-4">
         <div className="max-w-4xl mx-auto flex items-center justify-between gap-3">
           <div className="min-w-0">
             {isDirty ? (

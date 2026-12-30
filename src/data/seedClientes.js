@@ -17,6 +17,10 @@ export const SEED_CLIENTES = {
       'En este momento tenemos alta demanda en cocina. Reanudamos pedidos por WhatsApp en 20 minutos.',
     layout: 'tarjetas',
     estilo: 'urbano',
+    temaPorDefecto: 'oscuro',
+    permitirCambioTema: true,
+    bilingue: false,
+    mostrarBuscador: true,
     colorPrimario: '#EA580C',
     logoEmoji: '🍔',
     logoUrl: '',
@@ -252,6 +256,10 @@ export const SEED_CLIENTES = {
     mensajePausa: 'Estamos horneando una nueva tanda. Pronto habilitamos pedidos a domicilio.',
     layout: 'lista',
     estilo: 'editorial',
+    temaPorDefecto: 'claro',
+    permitirCambioTema: true,
+    bilingue: true,
+    mostrarBuscador: true,
     colorPrimario: '#9A3412',
     logoEmoji: '☕',
     logoUrl: '',
@@ -284,8 +292,11 @@ export const SEED_CLIENTES = {
         id: 'cafe-latte-huila',
         categoria: 'Cafés de Especialidad',
         nombre: 'Latte Artesanal Doble Carga (10 oz)',
+        nombreEn: 'Double-Shot Artisan Latte (10 oz)',
         descripcion:
           'Doble espresso de tueste medio con notas a panela y cacao, texturizado con leche cremosa.',
+        descripcionEn:
+          'Double medium-roast espresso with panela and cocoa notes, textured with silky steamed milk.',
         precio: 9500,
         imagen_url:
           'https://images.unsplash.com/photo-1570968915860-54d5c301fa9f?auto=format&fit=crop&w=640&q=80',
@@ -344,8 +355,11 @@ export const SEED_CLIENTES = {
         id: 'brunch-huevos-benedictinos',
         categoria: 'Desayunos & Brunch',
         nombre: 'Tostada en Masa Madre, Aguacate & Poché',
+        nombreEn: 'Sourdough Avocado & Poached Eggs Toast',
         descripcion:
           'Tajada gruesa de hogaza fermentada 36h, aguacate Hass machacado, dos huevos campesinos poché y tomates asados.',
+        descripcionEn:
+          'Thick 36h fermented sourdough slice, smashed Hass avocado, two free-range poached eggs and roasted tomatoes.',
         precio: 23500,
         imagen_url:
           'https://images.unsplash.com/photo-1525351484163-7529414344d8?auto=format&fit=crop&w=640&q=80',

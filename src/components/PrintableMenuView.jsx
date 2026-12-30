@@ -14,6 +14,13 @@ import {
   formatUpdatedAtCO,
 } from '../utils/colombia';
 
+function getInitials(name) {
+  const words = String(name || '').replace(/[&+]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return 'CQ';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}
+
 export function PrintableMenuView({ cliente, slug, updatedAt, onBack }) {
   const [inkSaverBW, setInkSaverBW] = useState(false);
   const qrCanvasRef = useRef(null);
@@ -53,13 +60,13 @@ export function PrintableMenuView({ cliente, slug, updatedAt, onBack }) {
   const accentColor = inkSaverBW ? '#000000' : cliente.colorPrimario || '#EA580C';
 
   return (
-    <div className="min-h-screen bg-slate-200 text-slate-950 py-6 px-3 sm:px-6 print:bg-white print:p-0">
+    <div className="min-h-screen bg-[#F0F0F0] text-[#111111] py-6 px-3 sm:px-6 print:bg-white print:p-0">
       {/* Barra de controles (oculta al imprimir) */}
-      <div className="no-print max-w-4xl mx-auto mb-5 bg-slate-900 text-white rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="no-print max-w-4xl mx-auto mb-5 bg-[#111111] text-white rounded-2xl p-3.5 sm:p-4 flex flex-wrap items-center justify-between gap-3">
         <button
           type="button"
           onClick={onBack}
-          className="tap-target inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold bg-slate-800 hover:bg-slate-700 cursor-pointer"
+          className="tap-target inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-extrabold bg-[#1F1F1F] hover:bg-[#2A2A2A] cursor-pointer"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Volver al menú</span>
@@ -67,7 +74,7 @@ export function PrintableMenuView({ cliente, slug, updatedAt, onBack }) {
 
         <div className="flex flex-wrap items-center gap-2">
           <div
-            className="inline-flex rounded-xl bg-slate-800 p-1 border border-slate-700"
+            className="inline-flex rounded-xl bg-[#1F1F1F] p-1 border border-[#2E2E2E]"
             role="group"
             aria-label="Modo de color de impresión"
           >
@@ -75,7 +82,7 @@ export function PrintableMenuView({ cliente, slug, updatedAt, onBack }) {
               type="button"
               onClick={() => setInkSaverBW(false)}
               className={`tap-target px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold inline-flex items-center gap-1.5 cursor-pointer ${
-                !inkSaverBW ? 'bg-orange-600 text-white' : 'text-slate-300'
+                !inkSaverBW ? 'bg-[#EA580C] text-white' : 'text-neutral-300'
               }`}
             >
               <Palette className="w-4 h-4" />
@@ -85,7 +92,7 @@ export function PrintableMenuView({ cliente, slug, updatedAt, onBack }) {
               type="button"
               onClick={() => setInkSaverBW(true)}
               className={`tap-target px-3.5 py-2 rounded-lg text-xs sm:text-sm font-extrabold cursor-pointer ${
-                inkSaverBW ? 'bg-white text-black' : 'text-slate-300'
+                inkSaverBW ? 'bg-white text-black' : 'text-neutral-300'
               }`}
             >
               Ahorro Tinta (B/N)
@@ -133,7 +140,9 @@ export function PrintableMenuView({ cliente, slug, updatedAt, onBack }) {
                     className={`w-full h-full object-cover ${inkSaverBW ? 'grayscale contrast-125' : ''}`}
                   />
                 ) : (
-                  <span className="text-3xl">{cliente.logoEmoji || '🍽️'}</span>
+                  <span className="text-xl font-extrabold tracking-wide" style={{ color: accentColor }}>
+                    {getInitials(cliente.nombre)}
+                  </span>
                 )}
               </div>
 

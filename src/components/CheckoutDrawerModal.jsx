@@ -1,628 +1,292 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import {
-  AlertTriangle,
-  Bike,
-  Check,
-  Copy,
-  Loader2,
-  MessageCircle,
-  Minus,
-  Plus,
-  Store,
-  Trash2,
-  Utensils,
-  X,
-} from 'lucide-react';
-import {
-  buildColombianOrderMessage,
-  detectInAppBrowser,
-  formatCOP,
-} from '../utils/colombia';
+import { Check, Copy, Loader2, MessageCircle, Minus, Plus, Trash2, X } from 'lucide-react';
+import { buildColombianOrderMessage, detectInAppBrowser, formatCOP } from '../utils/colombia';
+
+const inputCls = 'w-full h-11 px-3 r-card text-[16px] theme-muted border theme-border focus:outline-none focus:border-brand';
+const labelCls = 'block text-[13px] font-extrabold mb-1';
 
 export function CheckoutDrawerModal({
-  isOpen,
-  onClose,
-  cliente,
-  slug,
-  lines,
-  subtotal,
-  onIncrementLine,
-  onDecrementLine,
-  onRemoveLine,
-  onClearCart,
-  onReconcileFreshProducts,
-  onCatalogRefreshed,
+  isOpen, onClose, cliente, slug, lines, subtotal, t, lineName,
+  onIncrementLine, onDecrementLine, onRemoveLine, onClearCart,
+  onReconcileFreshProducts, onCatalogRefreshed,
 }) {
-  const zonas = useMemo(
-    () => (Array.isArray(cliente?.zonasDomicilio) ? cliente.zonasDomicilio : []),
-    [cliente]
-  );
-
-  const [customerName, setCustomerName] = useState('');
-  const [deliveryType, setDeliveryType] = useState('domicilio'); // 'domicilio' | 'recoger' | 'mesa'
-  const [selectedZoneId, setSelectedZoneId] = useState('');
-  const [address, setAddress] = useState('');
-  const [tableNumber, setTableNumber] = useState('');
-
+  const zonas = useMemo(() => (Array.isArray(cliente?.zonasDomicilio) ? cliente.zonasDomicilio : []), [cliente]);
   const acceptsTransfer = cliente?.pagos?.aceptaTransferencia !== false;
   const acceptsCash = cliente?.pagos?.aceptaEfectivo !== false;
+  const llave = (cliente?.pagos?.llaveBreB || '').trim();
 
-  const [paymentMethod, setPaymentMethod] = useState(
-    acceptsTransfer ? 'transferencia' : 'efectivo'
-  );
+  const [customerName, setCustomerName] = useState('');
+  const [deliveryType, setDeliveryType] = useState('domicilio');
+  const [zoneId, setZoneId] = useState('');
+  const [address, setAddress] = useState('');
+  const [tableNumber, setTableNumber] = useState('');
+  const [paymentMethod, setPaymentMethod] = useState(acceptsTransfer ? 'transferencia' : 'efectivo');
   const [cashAmount, setCashAmount] = useState('');
   const [notes, setNotes] = useState('');
-
-  const [copiedBreB, setCopiedBreB] = useState(false);
-  const [copiedOrderText, setCopiedOrderText] = useState(false);
-  const [validationError, setValidationError] = useState('');
-  const [revalidationAlerts, setRevalidationAlerts] = useState([]);
-  const [isRevalidating, setIsRevalidating] = useState(false);
-
+  const [copiedKey, setCopiedKey] = useState(false);
+  const [copiedText, setCopiedText] = useState(false);
+  const [error, setError] = useState('');
+  const [alerts, setAlerts] = useState([]);
+  const [busy, setBusy] = useState(false);
   const isInApp = useMemo(() => detectInAppBrowser(), []);
 
   useEffect(() => {
-    if (zonas.length > 0 && !zonas.some((z) => z.id === selectedZoneId)) {
-      setSelectedZoneId(zonas[0].id);
-    }
-  }, [zonas, selectedZoneId]);
+    if (zonas.length > 0 && !zonas.some((z) => z.id === zoneId)) setZoneId(zonas[0].id);
+  }, [zonas, zoneId]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
-    const prevOverflow = document.body.style.overflow;
+    const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
+    const onKey = (e) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => {
-      document.body.style.overflow = prevOverflow;
+      document.body.style.overflow = prev;
       window.removeEventListener('keydown', onKey);
     };
   }, [isOpen, onClose]);
 
   useEffect(() => {
-    if (isOpen && lines.length === 0) {
-      onClose();
-    }
+    if (isOpen && lines.length === 0) onClose();
   }, [isOpen, lines.length, onClose]);
 
   if (!isOpen) return null;
 
-  const selectedZone =
-    deliveryType === 'domicilio'
-      ? zonas.find((z) => z.id === selectedZoneId) || zonas[0] || null
-      : null;
+  const zone = deliveryType === 'domicilio' ? zonas.find((z) => z.id === zoneId) || zonas[0] || null : null;
+  const fee = zone ? Number(zone.precio) || 0 : 0;
+  const minimum = zone ? Number(zone.pedidoMinimo) || 0 : 0;
+  const belowMin = deliveryType === 'domicilio' && minimum > 0 && subtotal < minimum;
+  const total = subtotal + fee;
 
-  const deliveryCost =
-    deliveryType === 'domicilio' && selectedZone ? Number(selectedZone.precio) || 0 : 0;
-  const minimumOrder =
-    deliveryType === 'domicilio' && selectedZone ? Number(selectedZone.pedidoMinimo) || 0 : 0;
-  const belowMinimum = deliveryType === 'domicilio' && minimumOrder > 0 && subtotal < minimumOrder;
-
-  const grandTotal = subtotal + deliveryCost;
-
-  const orderPreview = buildColombianOrderMessage({
-    cliente,
-    lines,
-    customerName,
-    deliveryType,
-    selectedZone,
-    address,
-    tableNumber,
-    paymentMethod,
-    cashAmount,
-    notes,
+  const order = buildColombianOrderMessage({
+    cliente, lines, customerName, deliveryType, selectedZone: zone, address, tableNumber, paymentMethod, cashAmount, notes,
   });
 
-  const handleCopyBreB = async () => {
-    if (!cliente?.pagos?.llaveBreB) return;
+  const copy = async (text, setter) => {
     try {
-      await navigator.clipboard.writeText(cliente.pagos.llaveBreB);
-      setCopiedBreB(true);
-      setTimeout(() => setCopiedBreB(false), 2400);
+      await navigator.clipboard.writeText(text);
+      setter(true);
+      setTimeout(() => setter(false), 2200);
     } catch {
-      // Ignorar
+      // ignorar
     }
   };
 
-  const handleCopyOrderText = async () => {
-    try {
-      await navigator.clipboard.writeText(orderPreview.text);
-      setCopiedOrderText(true);
-      setTimeout(() => setCopiedOrderText(false), 2400);
-    } catch {
-      // Ignorar
-    }
-  };
-
-  const handleContinueToWhatsApp = async (e) => {
+  const handleContinue = async (e) => {
     e.preventDefault();
-    setValidationError('');
-    setRevalidationAlerts([]);
+    setError('');
+    setAlerts([]);
+    if (!customerName.trim()) return setError(t('ck_errName'));
+    if (deliveryType === 'domicilio' && !address.trim()) return setError(t('ck_errAddr'));
+    if (belowMin) return setError(t('ck_errMin', { zone: zone.nombre, min: formatCOP(minimum) }));
 
-    if (!customerName.trim()) {
-      setValidationError('Por favor escribe tu nombre para identificar el pedido.');
-      return;
-    }
-
-    if (deliveryType === 'domicilio' && !address.trim()) {
-      setValidationError('Escribe la dirección de entrega para el domicilio.');
-      return;
-    }
-
-    if (belowMinimum) {
-      setValidationError(
-        `El pedido mínimo para ${selectedZone.nombre} es de ${formatCOP(minimumOrder)}.`
-      );
-      return;
-    }
-
-    // Revalidar precios y disponibilidad actuales contra GET /api/menu antes de abrir WhatsApp
-    setIsRevalidating(true);
+    setBusy(true);
     try {
-      const res = await fetch(`/api/menu?c=${encodeURIComponent(slug)}`, {
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        cache: 'no-store',
-      });
-
+      const res = await fetch(`/api/menu?c=${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' }, cache: 'no-store' });
       if (res.ok && (res.headers.get('content-type') || '').includes('application/json')) {
-        const freshPayload = await res.json();
-
-        if (freshPayload?.suspended) {
-          setValidationError('Este comercio acaba de pausar su atención temporalmente.');
-          setIsRevalidating(false);
+        const fresh = await res.json();
+        if (fresh?.suspended) {
+          setError(t('ck_errSusp'));
+          setBusy(false);
           return;
         }
-
-        if (freshPayload?.data) {
-          onCatalogRefreshed?.(freshPayload);
-
-          if (freshPayload.data.pausarPedidosHoy) {
-            setValidationError(
-              freshPayload.data.mensajePausa || 'El comercio pausó temporalmente los pedidos hoy.'
-            );
-            setIsRevalidating(false);
+        if (fresh?.data) {
+          onCatalogRefreshed?.(fresh);
+          if (fresh.data.pausarPedidosHoy) {
+            setError(fresh.data.mensajePausa || t('ck_errSusp'));
+            setBusy(false);
             return;
           }
-
-          const changes = onReconcileFreshProducts(freshPayload.data.productos || []);
+          const changes = onReconcileFreshProducts(fresh.data.productos || []);
           if (changes.length > 0) {
-            setRevalidationAlerts(changes);
-            setIsRevalidating(false);
+            setAlerts(changes);
+            setBusy(false);
             return;
           }
         }
       }
     } catch {
-      // Si falla momentáneamente la red móvil del cliente, permitir continuar con el mensaje armado
-    } finally {
-      setIsRevalidating(false);
+      // continuar con el mensaje armado si falla la red
     }
-
-    window.open(orderPreview.waUrl, '_blank', 'noopener,noreferrer');
+    setBusy(false);
+    window.open(order.waUrl, '_blank', 'noopener,noreferrer');
   };
 
-  const llaveBreB = (cliente?.pagos?.llaveBreB || '').trim();
+  const choice = (active) =>
+    `min-h-11 px-2 r-card border text-[13px] font-extrabold flex items-center justify-center text-center cursor-pointer ${active ? 'bg-brand border-brand' : 'theme-muted theme-border'}`;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/70"
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="checkout-title"
-    >
-      <div className="w-full sm:max-w-lg max-h-[94vh] flex flex-col rounded-t-3xl sm:rounded-3xl theme-card border theme-border overflow-hidden">
-        {/* Cabecera */}
-        <div className="flex items-center justify-between gap-2 px-5 py-4 border-b theme-border">
-          <div>
-            <h2 id="checkout-title" className="text-lg font-extrabold">
-              Revisar pedido
-            </h2>
-            <p className="text-xs theme-text-muted">{cliente.nombre}</p>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center sm:p-4 bg-black/60" onClick={onClose} role="dialog" aria-modal="true">
+      <div
+        className="w-full sm:max-w-lg max-h-[94vh] flex flex-col theme-card border theme-border overflow-hidden rounded-t-[20px] sm:rounded-[20px]"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2 px-4 py-3 border-b theme-border">
+          <div className="min-w-0">
+            <h2 className="h-display text-[17px] font-extrabold">{t('ck_title')}</h2>
+            <p className="text-[12px] theme-text-muted truncate">{cliente.nombre}</p>
           </div>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={onClearCart}
-              className="tap-target px-3 rounded-xl text-xs font-bold text-rose-600 dark:text-rose-400 theme-muted cursor-pointer"
-            >
-              Vaciar
+          <div className="flex items-center gap-1.5">
+            <button type="button" onClick={onClearCart} className="h-10 px-3 r-card theme-muted text-[12px] font-bold text-rose-600 cursor-pointer">
+              {t('ck_clear')}
             </button>
-            <button
-              type="button"
-              onClick={onClose}
-              className="tap-target w-12 h-12 rounded-xl theme-muted flex items-center justify-center cursor-pointer"
-              aria-label="Cerrar carrito"
-            >
+            <button type="button" onClick={onClose} aria-label={t('close')} className="w-10 h-10 r-card theme-muted flex items-center justify-center cursor-pointer">
               <X className="w-5 h-5" />
             </button>
           </div>
         </div>
 
-        {/* Contenido */}
-        <form
-          id="colombia-checkout-form"
-          onSubmit={handleContinueToWhatsApp}
-          className="flex-1 overflow-y-auto px-5 py-4 space-y-5"
-        >
-          {/* Aviso navegador Instagram / TikTok */}
-          {isInApp && (
-            <div className="p-3.5 rounded-2xl bg-amber-100 text-amber-950 border border-amber-300 text-sm font-semibold">
-              Detectamos el navegador interno de Instagram/TikTok. Si WhatsApp no abre directo, usa el botón{' '}
-              <strong>&ldquo;Copiar texto del pedido&rdquo;</strong> abajo.
+        <form id="checkout-form" onSubmit={handleContinue} className="flex-1 overflow-y-auto px-4 py-4 space-y-4">
+          {isInApp && <div className="p-3 r-card bg-amber-100 text-amber-950 border border-amber-300 text-[13px] font-semibold">{t('ck_inapp')}</div>}
+
+          {alerts.length > 0 && (
+            <div className="p-3 r-card bg-amber-100 text-amber-950 border border-amber-400 text-[13px] space-y-1">
+              <p className="font-extrabold">{t('ck_updated')}</p>
+              <ul className="list-disc pl-5">{alerts.map((m, i) => <li key={i}>{m}</li>)}</ul>
+              <p className="font-bold">{t('ck_recheck')}</p>
             </div>
           )}
 
-          {/* Alertas de revalidación de precios/disponibilidad */}
-          {revalidationAlerts.length > 0 && (
-            <div className="p-4 rounded-2xl bg-amber-100 text-amber-950 border border-amber-400 space-y-1.5">
-              <div className="flex items-center gap-2 font-extrabold text-sm">
-                <AlertTriangle className="w-4 h-4 shrink-0" />
-                <span>Actualizamos tu carrito con los precios vigentes:</span>
-              </div>
-              <ul className="list-disc pl-5 text-sm space-y-0.5">
-                {revalidationAlerts.map((msg, i) => (
-                  <li key={i}>{msg}</li>
-                ))}
-              </ul>
-              <p className="text-xs font-bold pt-1">
-                Revisa el nuevo total y pulsa nuevamente &ldquo;Continuar pedido por WhatsApp&rdquo;.
-              </p>
-            </div>
-          )}
-
-          {/* Líneas del carrito (separadas por combinación de opciones) */}
-          <div className="space-y-2.5">
+          <div className="space-y-2">
             {lines.map((line) => (
-              <div
-                key={line.lineKey}
-                className="p-3.5 rounded-2xl border theme-border theme-muted space-y-2"
-              >
+              <div key={line.lineKey} className="p-3 r-card border theme-border theme-muted">
                 <div className="flex items-start justify-between gap-2">
                   <div className="min-w-0">
-                    <p className="text-base font-extrabold leading-snug">{line.nombre}</p>
-                    {Array.isArray(line.selectedOptions) && line.selectedOptions.length > 0 && (
-                      <ul className="mt-1 space-y-0.5 text-xs theme-text-muted font-medium">
-                        {line.selectedOptions.map((opt, idx) => (
-                          <li key={idx}>
-                            • {opt.grupo}: <strong>{opt.nombre}</strong>
-                            {opt.precio > 0 ? ` (+${formatCOP(opt.precio)})` : ''}
-                          </li>
+                    <p className="text-[15px] font-extrabold leading-snug">{lineName(line)}</p>
+                    {(line.selectedOptions || []).length > 0 && (
+                      <ul className="mt-0.5 text-[12px] theme-text-muted">
+                        {line.selectedOptions.map((o, i) => (
+                          <li key={i}>{o.grupo}: <strong>{o.nombre}</strong>{o.precio > 0 ? ` (+${formatCOP(o.precio)})` : ''}</li>
                         ))}
                       </ul>
                     )}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={() => onRemoveLine(line.lineKey)}
-                    className="p-2 rounded-xl text-rose-600 hover:bg-rose-500/10 cursor-pointer"
-                    aria-label={`Quitar ${line.nombre}`}
-                  >
+                  <button type="button" onClick={() => onRemoveLine(line.lineKey)} aria-label={t('ck_remove')} className="w-9 h-9 flex items-center justify-center text-rose-600 cursor-pointer">
                     <Trash2 className="w-4 h-4" />
                   </button>
                 </div>
-
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="text-sm font-extrabold tabular-nums">
+                <div className="mt-1.5 flex items-center justify-between">
+                  <span className="text-[14px] font-extrabold tabular-nums">
                     {formatCOP(line.unitPrice * line.qty)}
-                    {line.qty > 1 && (
-                      <span className="text-xs font-normal theme-text-muted">
-                        {' '}
-                        ({formatCOP(line.unitPrice)} c/u)
-                      </span>
-                    )}
+                    {line.qty > 1 && <span className="text-[12px] font-normal theme-text-muted"> ({formatCOP(line.unitPrice)} {t('ck_each')})</span>}
                   </span>
-
-                  <div className="inline-flex items-center rounded-xl border theme-border theme-card">
-                    <button
-                      type="button"
-                      onClick={() => onDecrementLine(line.lineKey)}
-                      className="w-11 h-11 flex items-center justify-center cursor-pointer"
-                      aria-label="Restar unidad"
-                    >
-                      <Minus className="w-4 h-4" />
-                    </button>
-                    <span className="w-8 text-center text-base font-extrabold tabular-nums">
-                      {line.qty}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => onIncrementLine(line.lineKey)}
-                      className="w-11 h-11 flex items-center justify-center cursor-pointer"
-                      aria-label="Sumar unidad"
-                    >
-                      <Plus className="w-4 h-4" />
-                    </button>
+                  <div className="inline-flex items-center r-card border theme-border theme-card">
+                    <button type="button" onClick={() => onDecrementLine(line.lineKey)} className="tap-44 flex items-center justify-center cursor-pointer" aria-label="-"><Minus className="w-4 h-4" /></button>
+                    <span className="w-7 text-center text-[15px] font-extrabold tabular-nums">{line.qty}</span>
+                    <button type="button" onClick={() => onIncrementLine(line.lineKey)} className="tap-44 flex items-center justify-center cursor-pointer" aria-label="+"><Plus className="w-4 h-4" /></button>
                   </div>
                 </div>
               </div>
             ))}
           </div>
 
-          {/* Nombre del cliente */}
           <div>
-            <label htmlFor="co-name" className="block text-sm font-extrabold mb-1.5">
-              Tu nombre *
-            </label>
-            <input
-              id="co-name"
-              type="text"
-              value={customerName}
-              onChange={(e) => setCustomerName(e.target.value)}
-              placeholder="Ej. Andrés Morales"
-              className="tap-target w-full px-4 py-3 rounded-xl text-base theme-muted border theme-border focus:outline-none focus:border-brand"
-            />
+            <label htmlFor="co-name" className={labelCls}>{t('ck_name')} *</label>
+            <input id="co-name" type="text" value={customerName} onChange={(e) => setCustomerName(e.target.value)} placeholder={t('ck_name_ph')} className={inputCls} />
           </div>
 
-          {/* Modalidad de entrega */}
           <div>
-            <span className="block text-sm font-extrabold mb-1.5">¿Cómo recibes tu pedido?</span>
+            <span className={labelCls}>{t('ck_receive')}</span>
             <div className="grid grid-cols-3 gap-2">
-              {[
-                { id: 'domicilio', label: 'Domicilio', icon: Bike },
-                { id: 'recoger', label: 'Recoger ($0)', icon: Store },
-                { id: 'mesa', label: 'En mesa', icon: Utensils },
-              ].map((opt) => {
-                const Icon = opt.icon;
-                const active = deliveryType === opt.id;
-                return (
-                  <button
-                    key={opt.id}
-                    type="button"
-                    onClick={() => setDeliveryType(opt.id)}
-                    className={`tap-target flex flex-col items-center justify-center gap-1 p-2.5 rounded-xl border text-xs font-extrabold cursor-pointer ${
-                      active ? 'bg-brand border-brand' : 'theme-muted theme-border'
-                    }`}
-                  >
-                    <Icon className="w-4 h-4" />
-                    <span>{opt.label}</span>
-                  </button>
-                );
-              })}
+              <button type="button" onClick={() => setDeliveryType('domicilio')} className={choice(deliveryType === 'domicilio')}>{t('ck_delivery')}</button>
+              <button type="button" onClick={() => setDeliveryType('recoger')} className={choice(deliveryType === 'recoger')}>{t('ck_pickup')}</button>
+              <button type="button" onClick={() => setDeliveryType('mesa')} className={choice(deliveryType === 'mesa')}>{t('ck_table')}</button>
             </div>
           </div>
 
-          {/* Zonas de domicilio por barrio */}
           {deliveryType === 'domicilio' && (
             <div className="space-y-3">
               {zonas.length > 0 && (
                 <div>
-                  <label htmlFor="co-zone" className="block text-sm font-extrabold mb-1.5">
-                    Selecciona tu barrio / zona de domicilio
-                  </label>
-                  <select
-                    id="co-zone"
-                    value={selectedZone?.id || ''}
-                    onChange={(e) => setSelectedZoneId(e.target.value)}
-                    className="tap-target w-full px-3.5 py-3 rounded-xl text-base font-bold theme-muted border theme-border focus:outline-none focus:border-brand"
-                  >
+                  <label htmlFor="co-zone" className={labelCls}>{t('ck_zone')}</label>
+                  <select id="co-zone" value={zone?.id || ''} onChange={(e) => setZoneId(e.target.value)} className={inputCls}>
                     {zonas.map((z) => (
                       <option key={z.id} value={z.id}>
-                        {z.nombre} — {formatCOP(z.precio)}
-                        {z.pedidoMinimo > 0 ? ` (mín. ${formatCOP(z.pedidoMinimo)})` : ''}
+                        {z.nombre} — {formatCOP(z.precio)}{z.pedidoMinimo > 0 ? ` (${t('ck_min')} ${formatCOP(z.pedidoMinimo)})` : ''}
                       </option>
                     ))}
                   </select>
-                  {belowMinimum && (
-                    <p className="mt-1.5 text-xs font-bold text-rose-600 dark:text-rose-400">
-                      Te faltan {formatCOP(minimumOrder - subtotal)} para cumplir el pedido mínimo de esta zona ({formatCOP(minimumOrder)}).
-                    </p>
+                  {belowMin && (
+                    <p className="mt-1 text-[12px] font-bold text-rose-600">{t('ck_minMissing', { amount: formatCOP(minimum - subtotal), min: formatCOP(minimum) })}</p>
                   )}
                 </div>
               )}
-
               <div>
-                <label htmlFor="co-address" className="block text-sm font-extrabold mb-1.5">
-                  Dirección exacta y punto de referencia *
-                </label>
-                <input
-                  id="co-address"
-                  type="text"
-                  value={address}
-                  onChange={(e) => setAddress(e.target.value)}
-                  placeholder="Ej. Cra 13 # 85-24, Apto 402 · Edificio Torre Norte"
-                  className="tap-target w-full px-4 py-3 rounded-xl text-base theme-muted border theme-border focus:outline-none focus:border-brand"
-                />
+                <label htmlFor="co-address" className={labelCls}>{t('ck_address')} *</label>
+                <input id="co-address" type="text" value={address} onChange={(e) => setAddress(e.target.value)} placeholder={t('ck_address_ph')} className={inputCls} />
               </div>
             </div>
           )}
 
           {deliveryType === 'mesa' && (
             <div>
-              <label htmlFor="co-table" className="block text-sm font-extrabold mb-1.5">
-                Número de mesa
-              </label>
-              <input
-                id="co-table"
-                type="text"
-                value={tableNumber}
-                onChange={(e) => setTableNumber(e.target.value)}
-                placeholder="Ej. Mesa 4"
-                className="tap-target w-full px-4 py-3 rounded-xl text-base theme-muted border theme-border focus:outline-none focus:border-brand"
-              />
+              <label htmlFor="co-table" className={labelCls}>{t('ck_tableNo')}</label>
+              <input id="co-table" type="text" value={tableNumber} onChange={(e) => setTableNumber(e.target.value)} className={inputCls} />
             </div>
           )}
 
-          {/* Métodos de pago Colombia: Bre-B / Nequi / Daviplata + Efectivo */}
-          <div className="space-y-3">
-            <span className="block text-sm font-extrabold">Método de pago</span>
+          <div className="space-y-2.5">
+            <span className={labelCls}>{t('ck_pay')}</span>
             <div className="grid grid-cols-2 gap-2">
-              {acceptsTransfer && (
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('transferencia')}
-                  className={`tap-target px-3 py-3 rounded-xl border text-sm font-extrabold cursor-pointer ${
-                    paymentMethod === 'transferencia'
-                      ? 'bg-brand border-brand'
-                      : 'theme-muted theme-border'
-                  }`}
-                >
-                  Bre-B / Nequi / Transf.
-                </button>
-              )}
-              {acceptsCash && (
-                <button
-                  type="button"
-                  onClick={() => setPaymentMethod('efectivo')}
-                  className={`tap-target px-3 py-3 rounded-xl border text-sm font-extrabold cursor-pointer ${
-                    paymentMethod === 'efectivo'
-                      ? 'bg-brand border-brand'
-                      : 'theme-muted theme-border'
-                  }`}
-                >
-                  Efectivo
-                </button>
-              )}
+              {acceptsTransfer && <button type="button" onClick={() => setPaymentMethod('transferencia')} className={choice(paymentMethod === 'transferencia')}>{t('ck_transfer')}</button>}
+              {acceptsCash && <button type="button" onClick={() => setPaymentMethod('efectivo')} className={choice(paymentMethod === 'efectivo')}>{t('ck_cash')}</button>}
             </div>
 
-            {paymentMethod === 'transferencia' && llaveBreB && (
-              <div className="p-4 rounded-2xl border-2 border-brand bg-brand-soft space-y-2.5">
+            {paymentMethod === 'transferencia' && llave && (
+              <div className="p-3 r-card border-2 border-brand bg-brand-soft space-y-2">
                 <div className="flex items-center justify-between gap-2">
-                  <div>
-                    <span className="text-xs font-extrabold uppercase tracking-wider text-brand block">
-                      {cliente.pagos?.etiquetaLlave || 'Llave Bre-B / Nequi / Daviplata'}
-                    </span>
-                    <span className="text-lg font-extrabold tracking-wide select-all">
-                      {llaveBreB}
-                    </span>
-                    {cliente.pagos?.titularCuenta && (
-                      <span className="block text-xs theme-text-muted font-semibold">
-                        Titular: {cliente.pagos.titularCuenta}
-                      </span>
-                    )}
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-extrabold uppercase tracking-wide text-brand">{cliente.pagos?.etiquetaLlave || 'Bre-B / Nequi'}</p>
+                    <p className="text-[17px] font-extrabold select-all break-all">{llave}</p>
+                    {cliente.pagos?.titularCuenta && <p className="text-[12px] theme-text-muted">{t('ck_holder')}: {cliente.pagos.titularCuenta}</p>}
                   </div>
-
-                  <button
-                    type="button"
-                    onClick={handleCopyBreB}
-                    className="tap-target px-3.5 py-2.5 rounded-xl text-sm font-extrabold bg-brand inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-                  >
-                    {copiedBreB ? (
-                      <>
-                        <Check className="w-4 h-4" />
-                        <span>Copiada</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="w-4 h-4" />
-                        <span>Copiar llave</span>
-                      </>
-                    )}
+                  <button type="button" onClick={() => copy(llave, setCopiedKey)} className="h-11 px-3 r-card bg-brand text-[13px] font-extrabold inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
+                    {copiedKey ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+                    <span>{copiedKey ? t('ck_keyCopied') : t('ck_copyKey')}</span>
                   </button>
                 </div>
-
-                <p className="text-xs font-bold leading-snug">
-                  Envía tu comprobante en el chat; el comercio verifica el ingreso en su app.
-                </p>
+                <p className="text-[12px] font-bold">{t('ck_proof')}</p>
               </div>
             )}
 
             {paymentMethod === 'efectivo' && (
               <div>
-                <label htmlFor="co-cash" className="block text-sm font-extrabold mb-1.5">
-                  ¿Con cuánto pagas? (opcional, para llevar vueltas)
-                </label>
-                <input
-                  id="co-cash"
-                  type="text"
-                  value={cashAmount}
-                  onChange={(e) => setCashAmount(e.target.value)}
-                  placeholder="Ej. $50.000 o Pago exacto"
-                  className="tap-target w-full px-4 py-3 rounded-xl text-base theme-muted border theme-border focus:outline-none focus:border-brand"
-                />
+                <label htmlFor="co-cash" className={labelCls}>{t('ck_cashQ')}</label>
+                <input id="co-cash" type="text" value={cashAmount} onChange={(e) => setCashAmount(e.target.value)} placeholder={t('ck_cashPh')} className={inputCls} />
               </div>
             )}
           </div>
 
-          {/* Notas opcionales */}
           <div>
-            <label htmlFor="co-notes" className="block text-sm font-extrabold mb-1.5">
-              Notas para cocina o entrega (opcional)
-            </label>
-            <textarea
-              id="co-notes"
-              rows={2}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-              placeholder="Ej. Timbrar en portería, salsas aparte..."
-              className="w-full px-4 py-3 rounded-xl text-base theme-muted border theme-border focus:outline-none focus:border-brand resize-none"
-            />
+            <label htmlFor="co-notes" className={labelCls}>{t('ck_notes')}</label>
+            <textarea id="co-notes" rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder={t('ck_notesPh')} className="w-full px-3 py-2 r-card text-[16px] theme-muted border theme-border focus:outline-none focus:border-brand resize-none" />
           </div>
 
-          {validationError && (
-            <div className="p-3.5 rounded-xl bg-rose-100 text-rose-900 border border-rose-300 text-sm font-bold">
-              {validationError}
-            </div>
-          )}
+          {error && <div className="p-3 r-card bg-rose-100 text-rose-900 border border-rose-300 text-[13px] font-bold">{error}</div>}
         </form>
 
-        {/* Pie con desglose honesto, botón WhatsApp, botón Copiar texto y aviso de privacidad */}
-        <div className="px-5 py-4 border-t theme-border theme-muted space-y-2.5">
-          <div className="space-y-1 text-sm">
-            <div className="flex justify-between">
-              <span className="theme-text-muted">Subtotal productos</span>
-              <span className="font-bold tabular-nums">{formatCOP(subtotal)}</span>
-            </div>
+        <div className="px-4 py-3 border-t theme-border theme-muted space-y-2">
+          <div className="text-[13px] space-y-0.5">
+            <div className="flex justify-between"><span className="theme-text-muted">{t('ck_subtotal')}</span><span className="font-bold tabular-nums">{formatCOP(subtotal)}</span></div>
             {deliveryType === 'domicilio' && (
-              <div className="flex justify-between">
-                <span className="theme-text-muted">
-                  Domicilio {selectedZone ? `(${selectedZone.nombre})` : ''}
-                </span>
-                <span className="font-bold tabular-nums">{formatCOP(deliveryCost)}</span>
-              </div>
+              <div className="flex justify-between"><span className="theme-text-muted">{t('ck_fee')}</span><span className="font-bold tabular-nums">{formatCOP(fee)}</span></div>
             )}
             <div className="flex justify-between items-baseline pt-1 border-t theme-border">
-              <span className="text-base font-extrabold">Total estimado</span>
-              <span className="text-xl font-extrabold tabular-nums">
-                {formatCOP(grandTotal)} COP
-              </span>
+              <span className="text-[15px] font-extrabold">{t('ck_total')}</span>
+              <span className="text-[19px] font-extrabold tabular-nums">{formatCOP(total)} COP</span>
             </div>
           </div>
 
-          <button
-            type="submit"
-            form="colombia-checkout-form"
-            disabled={isRevalidating}
-            className="tap-target w-full flex items-center justify-center gap-2 py-3.5 px-5 rounded-2xl text-base font-extrabold text-white bg-emerald-600 hover:bg-emerald-500 disabled:opacity-60 cursor-pointer"
-          >
-            {isRevalidating ? (
-              <>
-                <Loader2 className="w-5 h-5 animate-spin" />
-                <span>Verificando precios vigentes...</span>
-              </>
-            ) : (
-              <>
-                <MessageCircle className="w-5 h-5" />
-                <span>Continuar pedido por WhatsApp</span>
-              </>
-            )}
+          <button type="submit" form="checkout-form" disabled={busy} className="w-full h-12 r-card text-[15px] font-extrabold text-white bg-emerald-600 disabled:opacity-60 flex items-center justify-center gap-2 cursor-pointer">
+            {busy ? <><Loader2 className="w-5 h-5 animate-spin" /><span>{t('ck_verifying')}</span></> : <><MessageCircle className="w-5 h-5" /><span>{t('ck_continue')}</span></>}
           </button>
 
-          <button
-            type="button"
-            onClick={handleCopyOrderText}
-            className="tap-target w-full flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-sm font-bold theme-card border theme-border cursor-pointer"
-          >
-            {copiedOrderText ? (
-              <>
-                <Check className="w-4 h-4 text-emerald-600" />
-                <span>Texto del pedido copiado al portapapeles</span>
-              </>
-            ) : (
-              <>
-                <Copy className="w-4 h-4" />
-                <span>Copiar texto del pedido</span>
-              </>
-            )}
+          <button type="button" onClick={() => copy(order.text, setCopiedText)} className="w-full h-11 r-card theme-card border theme-border text-[13px] font-bold flex items-center justify-center gap-2 cursor-pointer">
+            {copiedText ? <Check className="w-4 h-4" /> : <Copy className="w-4 h-4" />}
+            <span>{copiedText ? t('ck_textCopied') : t('ck_copyText')}</span>
           </button>
 
-          <p className="text-[11px] text-center theme-text-muted leading-snug">
-            Privacidad: no guardamos tus datos personales en ningún servidor; la orden viaja directamente a tu chat de WhatsApp con el comercio.
-          </p>
+          <p className="text-[11px] text-center theme-text-muted leading-snug">{t('ck_privacy')}</p>
         </div>
       </div>
     </div>

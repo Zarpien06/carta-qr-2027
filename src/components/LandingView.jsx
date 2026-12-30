@@ -1,237 +1,259 @@
 import React from 'react';
 import {
-  CheckCircle2,
+  ArrowRight,
+  Check,
   FileText,
-  Lock,
   MessageCircle,
   Printer,
   QrCode,
-  ShieldCheck,
   Smartphone,
-  Store,
 } from 'lucide-react';
 
-const DEMO_CARDS = [
+const DEMOS = [
   {
     slug: 'demo-burger',
-    emoji: '🍔',
+    initials: 'BS',
+    category: 'Hamburguesería artesanal · Bogotá',
     title: 'Brutal Smash Bogotá',
-    badge: 'Layout Tarjetas · Estilo Urbano',
-    desc: 'Hamburguesería con grupos obligatorios (término y combo), adiciones, 3 zonas de domicilio en Bogotá y llave Bre-B.',
+    desc: 'Menú visual con combos, elección de término, adiciones, tarifas de domicilio por barrio y pago con llave Bre-B o efectivo.',
     accent: '#EA580C',
   },
   {
     slug: 'demo-cafe',
-    emoji: '☕',
+    initials: 'OC',
+    category: 'Cafetería y panadería · Medellín',
     title: 'Origen Café & Panadería',
-    badge: 'Layout Lista · Estilo Editorial',
-    desc: 'Cafetería de especialidad y panadería artesanal con lectura rápida tipo carta, opciones de leche y adiciones de brunch.',
+    desc: 'Carta ágil estilo editorial con opciones de leche, adiciones de desayuno y cambio de idioma español / inglés para visitantes.',
     accent: '#9A3412',
   },
 ];
 
+const PLAN_FEATURES = [
+  'Carta digital rápida adaptada a los colores e identidad de tu negocio',
+  'Carta física en PDF siempre sincronizada, lista para imprimir a color o blanco y negro',
+  'Póster con código QR en alta resolución para mesas, mostrador y empaques',
+  'Panel sencillo para cambiar precios, agregar platos o marcar agotados desde el celular',
+  'Pedidos organizados directo a tu WhatsApp con zonas de domicilio y llave Bre-B / Nequi (o modo solo lectura en mesa)',
+];
+
 export function LandingView({ onNavigate }) {
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-50 flex flex-col">
-      {/* Barra superior */}
-      <header className="border-b border-slate-800 bg-slate-900">
-        <div className="max-w-5xl mx-auto px-4 py-4 flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#FAFAFA] text-[#111111] flex flex-col">
+      {/* Encabezado limpio */}
+      <header className="bg-white border-b border-[#E5E5E5]">
+        <div className="max-w-5xl mx-auto px-4 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-orange-600 text-white flex items-center justify-center font-extrabold text-lg">
-              QR
+            <div className="w-9 h-9 rounded-lg bg-[#111111] text-white flex items-center justify-center font-extrabold text-sm tracking-tight">
+              CQ
             </div>
-            <div>
-              <span className="font-extrabold text-lg tracking-tight block leading-none">
-                CartaQR 2027
-              </span>
-              <span className="text-xs text-slate-400">Edición Colombia · V2 Blindada</span>
-            </div>
+            <span className="font-extrabold text-lg tracking-tight text-[#111111]">
+              CartaQR
+            </span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => onNavigate('/master')}
-            className="tap-target inline-flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 cursor-pointer"
+          <a
+            href="#plan"
+            className="h-10 px-4 rounded-lg bg-[#111111] text-white text-sm font-bold inline-flex items-center justify-center hover:bg-[#262626] transition"
           >
-            <ShieldCheck className="w-4 h-4 text-orange-400" />
-            <span>Panel Maestro</span>
-          </button>
+            Ver precio
+          </a>
         </div>
       </header>
 
-      {/* Hero de ventas directo */}
-      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-10 sm:py-14 space-y-12">
-        <section className="text-center max-w-3xl mx-auto space-y-5">
-          <span className="inline-block px-3.5 py-1.5 rounded-full text-xs font-extrabold uppercase tracking-wider bg-orange-500/15 text-orange-300 border border-orange-500/30">
-            Hecho para restaurantes, cafés y comercios en Colombia
-          </span>
+      <main className="flex-1 max-w-5xl w-full mx-auto px-4 py-10 sm:py-16 space-y-14">
+        {/* Hero directo al grano */}
+        <section className="max-w-3xl mx-auto text-center space-y-5">
+          <p className="inline-block px-3 py-1 rounded-full text-xs font-bold uppercase tracking-wider bg-[#F0ECE6] text-[#525252] border border-[#E5E5E5]">
+            Para restaurantes, cafeterías y comercios en Colombia
+          </p>
 
-          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-tight text-white">
-            Carta digital + Carta física imprimible sincronizada + Pedidos por WhatsApp sin mensualidades
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight leading-[1.12] text-[#111111]">
+            Carta digital + carta física PDF sincronizada + pedidos por WhatsApp sin mensualidades
           </h1>
 
-          <p className="text-base sm:text-lg text-slate-300 leading-relaxed">
-            Cambia un precio desde tu celular en 5 segundos y actualiza al mismo tiempo tu{' '}
-            <strong className="text-white">menú QR móvil</strong>, tus{' '}
-            <strong className="text-white">pedidos a WhatsApp con llave Bre-B / Nequi</strong> y tu{' '}
-            <strong className="text-white">carta física lista para imprimir en papel o PDF</strong>.
+          <p className="text-base sm:text-lg text-[#525252] leading-relaxed max-w-2xl mx-auto">
+            Actualiza un precio desde tu celular en segundos y mantén al día tu menú con QR, tu carta impresa para las mesas y tus pedidos por WhatsApp.
           </p>
 
           <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-center gap-3">
             <button
               type="button"
               onClick={() => onNavigate('/demo-burger')}
-              className="tap-target inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-base font-extrabold bg-orange-600 hover:bg-orange-500 text-white cursor-pointer"
+              className="h-12 px-6 rounded-xl bg-[#EA580C] hover:bg-[#D94E07] text-white text-[15px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>🍔 Probar Demo Hamburguesería</span>
+              <span>Ver demo hamburguesería</span>
+              <ArrowRight className="w-4 h-4" />
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate('/demo-cafe')}
-              className="tap-target inline-flex items-center justify-center gap-2 px-6 py-3.5 rounded-2xl text-base font-extrabold bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 cursor-pointer"
+              className="h-12 px-6 rounded-xl bg-white hover:bg-[#F6F6F6] text-[#111111] border border-[#D4D4D4] text-[15px] font-bold inline-flex items-center justify-center gap-2 cursor-pointer"
             >
-              <span>☕ Probar Demo Cafetería</span>
+              <span>Ver demo cafetería</span>
             </button>
           </div>
         </section>
 
-        {/* Diferenciadores clave */}
+        {/* 3 Beneficios prácticos */}
         <section className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-2">
-            <div className="w-11 h-11 rounded-xl bg-orange-500/15 text-orange-400 flex items-center justify-center">
+          <div className="rounded-2xl bg-white border border-[#E5E5E5] p-5 space-y-2.5">
+            <div className="w-10 h-10 rounded-lg bg-[#F6F6F6] border border-[#E5E5E5] text-[#111111] flex items-center justify-center">
               <Printer className="w-5 h-5" />
             </div>
-            <h2 className="text-lg font-extrabold text-white">
-              Carta física siempre sincronizada
+            <h2 className="text-[17px] font-extrabold text-[#111111]">
+              Carta impresa siempre al día
             </h2>
-            <p className="text-base text-slate-300 leading-relaxed">
-              ¿Actualizaste precios 2027? Genera en 1 clic tu carta tamaño Carta/A4 a color o en modo ahorro de tinta B/N lista para laminar o imprimir.
+            <p className="text-[15px] text-[#525252] leading-relaxed">
+              Cada cambio en tu menú actualiza automáticamente una versión en PDF tamaño Carta lista para imprimir a color o en ahorro de tinta.
             </p>
           </div>
 
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-2">
-            <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
+          <div className="rounded-2xl bg-white border border-[#E5E5E5] p-5 space-y-2.5">
+            <div className="w-10 h-10 rounded-lg bg-[#F6F6F6] border border-[#E5E5E5] text-[#111111] flex items-center justify-center">
               <MessageCircle className="w-5 h-5" />
             </div>
-            <h2 className="text-lg font-extrabold text-white">
-              Pedidos reales para Colombia
+            <h2 className="text-[17px] font-extrabold text-[#111111]">
+              Pedidos claros en tu WhatsApp
             </h2>
-            <p className="text-base text-slate-300 leading-relaxed">
-              Combos obligatorios, adiciones, tarifas de domicilio por barrio, copia de llave Bre-B / Nequi en 1 toque y respaldo para navegadores de Instagram.
+            <p className="text-[15px] text-[#525252] leading-relaxed">
+              Recibe el pedido completo con opciones, dirección, valor del domicilio por barrio y copia de tu llave Bre-B o Nequi en un toque.
             </p>
           </div>
 
-          <div className="rounded-2xl bg-slate-900 border border-slate-800 p-5 space-y-2">
-            <div className="w-11 h-11 rounded-xl bg-sky-500/15 text-sky-400 flex items-center justify-center">
+          <div className="rounded-2xl bg-white border border-[#E5E5E5] p-5 space-y-2.5">
+            <div className="w-10 h-10 rounded-lg bg-[#F6F6F6] border border-[#E5E5E5] text-[#111111] flex items-center justify-center">
               <Smartphone className="w-5 h-5" />
             </div>
-            <h2 className="text-lg font-extrabold text-white">
-              Vuela en cualquier celular
+            <h2 className="text-[17px] font-extrabold text-[#111111]">
+              Ágil en cualquier celular
             </h2>
-            <p className="text-base text-slate-300 leading-relaxed">
-              Interfaz ligera sin efectos pesados, botones grandes de 48px, 2 layouts × 3 estilos y panel de dueño blindado con publicación en borrador.
+            <p className="text-[15px] text-[#525252] leading-relaxed">
+              Abre de inmediato al escanear el código QR sin descargar aplicaciones, con letra clara y platos visibles desde el primer vistazo.
             </p>
           </div>
         </section>
 
-        {/* Tarjetas de Demos en Vivo con acceso a todas las rutas */}
-        <section className="space-y-4">
-          <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
-            <div>
-              <h2 className="text-2xl font-extrabold text-white">Demos interactivas en vivo (Cloudflare D1)</h2>
-              <p className="text-base text-slate-400">
-                Explora la vista del cliente, la carta física imprimible, el póster QR y el panel del dueño (PIN de prueba: <strong className="text-orange-300">202700</strong>).
-              </p>
-            </div>
+        {/* Demos reales con únicamente 3 enlaces limpios */}
+        <section id="demos" className="space-y-4">
+          <div>
+            <h2 className="text-2xl font-extrabold tracking-tight text-[#111111]">
+              Explora ejemplos en vivo
+            </h2>
+            <p className="text-[15px] text-[#525252] mt-1">
+              Prueba cómo ven tus clientes el menú digital, la hoja imprimible y el código QR de mesa.
+            </p>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-            {DEMO_CARDS.map((demo) => (
-              <div
+            {DEMOS.map((demo) => (
+              <article
                 key={demo.slug}
-                className="rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6 flex flex-col justify-between gap-5"
+                className="rounded-2xl bg-white border border-[#E5E5E5] p-5 sm:p-6 flex flex-col justify-between gap-5"
               >
                 <div className="space-y-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="text-3xl">{demo.emoji}</span>
-                    <span className="px-3 py-1 rounded-full text-xs font-bold bg-slate-800 text-slate-200 border border-slate-700">
-                      {demo.badge}
-                    </span>
+                  <div className="flex items-center gap-3">
+                    <div
+                      className="w-11 h-11 rounded-xl text-white font-extrabold text-sm tracking-wide flex items-center justify-center shrink-0"
+                      style={{ backgroundColor: demo.accent }}
+                    >
+                      {demo.initials}
+                    </div>
+                    <div>
+                      <p className="text-xs font-bold text-[#525252]">{demo.category}</p>
+                      <h3 className="text-lg font-extrabold text-[#111111] leading-snug">
+                        {demo.title}
+                      </h3>
+                    </div>
                   </div>
 
-                  <h3 className="text-xl font-extrabold text-white">{demo.title}</h3>
-                  <p className="text-base text-slate-300 leading-relaxed">{demo.desc}</p>
+                  <p className="text-[15px] text-[#525252] leading-relaxed">{demo.desc}</p>
                 </div>
 
-                <div className="grid grid-cols-2 gap-2.5">
+                <div className="grid grid-cols-3 gap-2">
                   <button
                     type="button"
                     onClick={() => onNavigate(`/${demo.slug}`)}
-                    className="tap-target col-span-2 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-base font-extrabold text-white cursor-pointer"
+                    className="h-11 px-3 rounded-xl text-white text-sm font-extrabold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                     style={{ backgroundColor: demo.accent }}
                   >
-                    <Store className="w-4 h-4" />
-                    <span>Abrir Menú Público</span>
+                    <span>Ver menú</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onNavigate(`/${demo.slug}/carta`)}
-                    className="tap-target inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer"
+                    className="h-11 px-3 rounded-xl bg-[#F6F6F6] hover:bg-[#EDEDED] text-[#111111] border border-[#E5E5E5] text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <FileText className="w-4 h-4 text-orange-400" />
-                    <span>Carta Física PDF</span>
+                    <FileText className="w-4 h-4 shrink-0" />
+                    <span>Carta PDF</span>
                   </button>
 
                   <button
                     type="button"
                     onClick={() => onNavigate(`/${demo.slug}/qr`)}
-                    className="tap-target inline-flex items-center justify-center gap-1.5 px-3 py-2.5 rounded-xl text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 cursor-pointer"
+                    className="h-11 px-3 rounded-xl bg-[#F6F6F6] hover:bg-[#EDEDED] text-[#111111] border border-[#E5E5E5] text-sm font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer"
                   >
-                    <QrCode className="w-4 h-4 text-orange-400" />
-                    <span>Póster QR</span>
-                  </button>
-
-                  <button
-                    type="button"
-                    onClick={() => onNavigate(`/${demo.slug}/admin`)}
-                    className="tap-target col-span-2 inline-flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl text-sm font-bold bg-slate-950 hover:bg-slate-800 text-slate-200 border border-slate-700 cursor-pointer"
-                  >
-                    <Lock className="w-4 h-4 text-emerald-400" />
-                    <span>Panel Dueño (PIN: 202700)</span>
+                    <QrCode className="w-4 h-4 shrink-0" />
+                    <span>QR</span>
                   </button>
                 </div>
-              </div>
+              </article>
             ))}
           </div>
         </section>
 
-        {/* Lista corta de garantías técnicas */}
-        <section className="rounded-2xl bg-slate-900 border border-slate-800 p-6">
-          <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4 text-sm font-semibold text-slate-200">
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-              <span>Precios completos COP ($18.000)</span>
+        {/* Un solo plan claro y directo: $100.000 COP */}
+        <section id="plan" className="max-w-2xl mx-auto">
+          <div className="rounded-2xl bg-white border-2 border-[#111111] p-6 sm:p-8 space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[#E5E5E5] pb-5">
+              <div>
+                <span className="inline-block px-2.5 py-1 rounded-md text-xs font-extrabold uppercase tracking-wider bg-[#111111] text-white mb-2">
+                  Plan Todo Incluido
+                </span>
+                <h2 className="text-2xl font-extrabold text-[#111111]">
+                  Tu carta lista para vender
+                </h2>
+                <p className="text-sm text-[#525252] mt-0.5">
+                  12 meses de servicio incluidos · Sin cobros mensuales ni comisiones por venta
+                </p>
+              </div>
+
+              <div className="sm:text-right shrink-0">
+                <p className="text-3xl sm:text-4xl font-extrabold tracking-tight text-[#111111] tabular-nums">
+                  $100.000 <span className="text-base font-bold text-[#525252]">COP</span>
+                </p>
+                <p className="text-xs font-bold text-[#525252]">Pago único anual</p>
+              </div>
             </div>
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-              <span>Sesiones seguras HttpOnly</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-              <span>Modo Solo Carta o WhatsApp</span>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-              <span>Sin guardar datos personales</span>
+
+            <ul className="space-y-3">
+              {PLAN_FEATURES.map((item) => (
+                <li key={item} className="flex items-start gap-3 text-[15px] text-[#262626]">
+                  <span className="w-5 h-5 rounded-full bg-[#111111] text-white flex items-center justify-center shrink-0 mt-0.5">
+                    <Check className="w-3.5 h-3.5 stroke-[3]" />
+                  </span>
+                  <span className="leading-snug">{item}</span>
+                </li>
+              ))}
+            </ul>
+
+            <div className="pt-1 flex flex-col sm:flex-row gap-3">
+              <button
+                type="button"
+                onClick={() => onNavigate('/demo-burger')}
+                className="h-12 flex-1 px-5 rounded-xl bg-[#111111] hover:bg-[#262626] text-white text-[15px] font-extrabold inline-flex items-center justify-center gap-2 cursor-pointer"
+              >
+                <span>Probar demostración interactiva</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
             </div>
           </div>
         </section>
       </main>
 
-      <footer className="border-t border-slate-800 bg-slate-900 px-4 py-6 text-center text-sm text-slate-400">
-        CartaQR 2027 · Infraestructura Cloudflare Pages + D1 · Colombia
+      <footer className="border-t border-[#E5E5E5] bg-white px-4 py-6 text-center text-xs text-[#525252]">
+        Desarrollado por Oscar Cruz · Soluciones Digitales · Bogotá, Colombia
       </footer>
     </div>
   );
