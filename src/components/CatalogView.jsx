@@ -11,13 +11,17 @@ import {
   Sun,
   X,
 } from 'lucide-react';
-import { formatCOP, formatUpdatedAtCO, getColombiaStatus, normalizeSearch } from '../utils/colombia';
-import { catLabel, makeT, pDesc, pName } from '../utils/i18n';
+import {
+  formatCOP,
+  formatUpdatedAtCO,
+  getColombiaStatus,
+  normalizeSearch,
+} from '../utils/colombia';
+import { useUiLang } from '../utils/i18n';
+import { useAutoTranslateClient } from '../hooks/useAutoTranslate';
 import { useCartV2 } from '../hooks/useCartV2';
 import { ProductOptionsModal } from './ProductOptionsModal';
 import { CheckoutDrawerModal } from './CheckoutDrawerModal';
-
-const SIGNATURE = 'Desarrollado por Oscar Cruz · Soluciones Digitales · Bogotá, Colombia';
 
 function readLS(key) {
   try {
@@ -35,13 +39,17 @@ function writeLS(key, val) {
 }
 
 function getInitials(name) {
-  const words = String(name || '').replace(/[&+]/g, ' ').trim().split(/\s+/).filter(Boolean);
+  const words = String(name || '')
+    .replace(/[&+]/g, ' ')
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
   if (words.length === 0) return 'CQ';
   if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
   return (words[0][0] + words[1][0]).toUpperCase();
 }
 
-function StoreLogo({ cliente, size = 40 }) {
+function StoreLogo({ cliente, size = 38 }) {
   const [err, setErr] = useState(false);
   const style = { width: size, height: size };
   if (cliente.logoUrl && !err) {
@@ -59,7 +67,7 @@ function StoreLogo({ cliente, size = 40 }) {
   return (
     <div
       style={style}
-      className="r-card bg-brand-soft text-brand font-extrabold text-sm tracking-wide flex items-center justify-center shrink-0 select-none"
+      className="r-card bg-brand text-xs font-extrabold tracking-wide flex items-center justify-center shrink-0 select-none"
       aria-hidden="true"
     >
       {getInitials(cliente.nombre)}
@@ -74,7 +82,7 @@ function IconBtn({ onClick, label, children, active }) {
       onClick={onClick}
       aria-label={label}
       title={label}
-      className={`w-9 h-9 r-card border theme-border flex items-center justify-center text-[12px] font-extrabold cursor-pointer ${
+      className={`h-9 min-w-9 px-2 r-card border theme-border flex items-center justify-center text-[12px] font-extrabold cursor-pointer transition ${
         active ? 'bg-brand border-brand' : 'theme-muted'
       }`}
     >
@@ -87,14 +95,17 @@ function AddControl({ prod, canOrder, hasGroups, qtyTotal, simpleLineKey, onPlus
   if (!canOrder) return null;
   if (!prod.disponible) {
     return (
-      <span className="h-9 px-3 r-chip flex items-center text-[12px] font-extrabold theme-muted theme-text-muted border theme-border">
+      <span className="h-9 px-3 r-chip flex items-center text-[11px] font-extrabold theme-muted theme-text-muted border theme-border shrink-0">
         {t('soldOut')}
       </span>
     );
   }
   if (qtyTotal > 0 && !hasGroups && simpleLineKey) {
     return (
-      <div className="flex items-center r-card border theme-border theme-muted" onClick={(e) => e.stopPropagation()}>
+      <div
+        className="flex items-center r-card border theme-border theme-muted shrink-0"
+        onClick={(e) => e.stopPropagation()}
+      >
         <button
           type="button"
           onClick={() => onMinus(simpleLineKey)}
@@ -103,7 +114,9 @@ function AddControl({ prod, canOrder, hasGroups, qtyTotal, simpleLineKey, onPlus
         >
           <Minus className="w-4 h-4" />
         </button>
-        <span className="min-w-6 text-center text-[15px] font-extrabold tabular-nums">{qtyTotal}</span>
+        <span className="min-w-6 text-center text-[15px] font-extrabold tabular-nums">
+          {qtyTotal}
+        </span>
         <button
           type="button"
           onClick={() => onPlus(prod)}
@@ -127,7 +140,7 @@ function AddControl({ prod, canOrder, hasGroups, qtyTotal, simpleLineKey, onPlus
     >
       <Plus className="w-5 h-5 stroke-[2.5]" />
       {qtyTotal > 0 && (
-        <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#111111] text-white text-[11px] font-extrabold flex items-center justify-center">
+        <span className="absolute -top-1.5 -right-1.5 min-w-5 h-5 px-1 rounded-full bg-[#111111] text-white border border-[#333333] text-[11px] font-extrabold flex items-center justify-center">
           {qtyTotal}
         </span>
       )}
@@ -135,97 +148,34 @@ function AddControl({ prod, canOrder, hasGroups, qtyTotal, simpleLineKey, onPlus
   );
 }
 
-function InfoSheet({ cliente, updatedAt, lang, t, onClose }) {
-  useEffect(() => {
-    const onKey = (e) => e.key === 'Escape' && onClose();
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
-
-  const mapsQuery = [cliente.direccionFisica, cliente.ciudad, cliente.nombre].filter(Boolean).join(', ');
-  const mapsUrl = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(mapsQuery)}`;
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/60" onClick={onClose} role="dialog" aria-modal="true">
-      <div
-        className="w-full max-w-lg max-h-[85vh] overflow-y-auto theme-card border-t theme-border p-5 space-y-4"
-        style={{ borderTopLeftRadius: 20, borderTopRightRadius: 20 }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3 min-w-0">
-            <StoreLogo cliente={cliente} size={44} />
-            <h2 className="h-display text-lg font-extrabold leading-tight truncate">{cliente.nombre}</h2>
-          </div>
-          <button type="button" onClick={onClose} aria-label={t('close')} className="w-10 h-10 r-card theme-muted flex items-center justify-center cursor-pointer">
-            <X className="w-5 h-5" />
-          </button>
-        </div>
-
-        {cliente.bannerUrl && (
-          <img src={cliente.bannerUrl} alt="" loading="lazy" className="w-full h-28 object-cover r-card border theme-border" />
-        )}
-
-        {cliente.subtitulo && <p className="text-[15px] theme-text-muted leading-relaxed">{cliente.subtitulo}</p>}
-
-        <dl className="space-y-3 text-[14px]">
-          {cliente.horarioTexto && (
-            <div className="flex gap-3">
-              <Clock className="w-4 h-4 mt-0.5 text-brand shrink-0" />
-              <div>
-                <dt className="font-bold">{t('hours')}</dt>
-                <dd className="theme-text-muted">{cliente.horarioTexto}</dd>
-              </div>
-            </div>
-          )}
-          {(cliente.direccionFisica || cliente.ciudad) && (
-            <div className="flex gap-3">
-              <MapPin className="w-4 h-4 mt-0.5 text-brand shrink-0" />
-              <div>
-                <dt className="font-bold">{t('address')}</dt>
-                <dd className="theme-text-muted">{[cliente.direccionFisica, cliente.ciudad].filter(Boolean).join(' · ')}</dd>
-              </div>
-            </div>
-          )}
-        </dl>
-
-        <a
-          href={mapsUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="tap-44 w-full r-card bg-brand font-extrabold text-[15px] flex items-center justify-center gap-2"
-        >
-          <ExternalLink className="w-4 h-4" />
-          <span>{t('maps')}</span>
-        </a>
-
-        <p className="text-[12px] theme-text-muted">
-          {t('updated')}: <strong>{formatUpdatedAtCO(updatedAt, lang === 'en' ? 'en-CO' : 'es-CO')}</strong> · {t('pricesCop')}
-        </p>
-      </div>
-    </div>
-  );
-}
-
-export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavigate, onCatalogRefreshed }) {
-  const estilo = ['claro', 'urbano', 'editorial'].includes(cliente?.estilo) ? cliente.estilo : 'claro';
-  const canToggleTheme =
-    cliente?.permitirCambioTema !== undefined ? Boolean(cliente.permitirCambioTema) : true;
-  const bilingue =
-    cliente?.bilingue !== undefined ? Boolean(cliente.bilingue) : slug === 'demo-cafe';
+export function CatalogView({
+  cliente,
+  slug,
+  updatedAt,
+  initialProductId,
+  onNavigate,
+  onCatalogRefreshed,
+}) {
+  const estilo = ['claro', 'urbano', 'editorial'].includes(cliente?.estilo)
+    ? cliente.estilo
+    : 'claro';
+  const canToggleTheme = cliente?.permitirCambioTema !== false;
+  const bilingue = cliente?.bilingue !== false;
   const showSearchBtn = cliente?.mostrarBuscador !== false;
-  const defaultTema =
-    cliente?.temaPorDefecto === 'oscuro' ||
-    (cliente?.temaPorDefecto === undefined && estilo === 'urbano')
-      ? 'oscuro'
-      : 'claro';
+  const defaultTema = cliente?.temaPorDefecto === 'oscuro' ? 'oscuro' : 'claro';
 
   const [temaOverride, setTemaOverride] = useState(() => readLS(`tema:${slug}`));
-  const [langState, setLangState] = useState(() => readLS(`lang:${slug}`) || 'es');
+  const { lang: storedLang, setLang, t: rawT } = useUiLang(`lang:${slug}`);
 
-  const tema = canToggleTheme && (temaOverride === 'claro' || temaOverride === 'oscuro') ? temaOverride : defaultTema;
-  const lang = bilingue && langState === 'en' ? 'en' : 'es';
-  const t = useMemo(() => makeT(lang), [lang]);
+  const tema =
+    canToggleTheme && (temaOverride === 'claro' || temaOverride === 'oscuro')
+      ? temaOverride
+      : defaultTema;
+  const lang = bilingue ? storedLang : 'es';
+  const t = useMemo(() => (bilingue ? rawT : (k, v) => rawT(k, v)), [bilingue, rawT]);
+
+  // Traducción automática dinámica del catálogo cuando lang === 'en'
+  const { displayCliente, isTranslating } = useAutoTranslateClient(cliente, lang);
 
   useEffect(() => {
     const root = document.documentElement;
@@ -237,31 +187,51 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
     };
   }, [tema, estilo]);
 
-  const productos = useMemo(() => (Array.isArray(cliente?.productos) ? cliente.productos : []), [cliente]);
+  const productos = useMemo(
+    () => (Array.isArray(displayCliente?.productos) ? displayCliente.productos : []),
+    [displayCliente]
+  );
   const prodMap = useMemo(() => new Map(productos.map((p) => [p.id, p])), [productos]);
 
-  const isWhatsappMode = cliente?.modoOperacion !== 'solo_carta';
-  const statusCO = useMemo(() => getColombiaStatus(cliente), [cliente]);
-  const canOrder = isWhatsappMode && !statusCO.isPausedToday;
+  const carritoActivo =
+    displayCliente?.carritoActivo !== undefined
+      ? Boolean(displayCliente.carritoActivo)
+      : displayCliente?.modoOperacion !== 'solo_carta';
+
+  const statusCO = useMemo(() => getColombiaStatus(displayCliente), [displayCliente]);
+  const canOrder = carritoActivo && !statusCO.isPausedToday;
 
   const {
-    lines, totalItems, subtotal, getProductTotalQty, addConfiguredProduct,
-    incrementLine, decrementLine, removeLine, clearCart, reconcileWithFreshProducts,
+    lines,
+    totalItems,
+    subtotal,
+    getProductTotalQty,
+    addConfiguredProduct,
+    incrementLine,
+    decrementLine,
+    removeLine,
+    clearCart,
+    reconcileWithFreshProducts,
   } = useCartV2(slug);
 
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('TODOS');
-  const [activeProduct, setActiveProduct] = useState(null);
+  const [activeProductId, setActiveProductId] = useState('');
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
-  const [infoOpen, setInfoOpen] = useState(false);
   const [brokenImages, setBrokenImages] = useState({});
 
   useEffect(() => {
     if (!initialProductId || productos.length === 0) return;
-    const target = productos.find((p) => p.id === initialProductId);
-    if (target) setActiveProduct(target);
+    if (productos.some((p) => p.id === initialProductId)) {
+      setActiveProductId(initialProductId);
+    }
   }, [initialProductId, productos]);
+
+  const activeProduct = useMemo(
+    () => (activeProductId ? prodMap.get(activeProductId) || null : null),
+    [activeProductId, prodMap]
+  );
 
   const categories = useMemo(() => {
     const seen = new Set();
@@ -275,22 +245,45 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
     return list;
   }, [productos]);
 
+  // Resetear filtro si cambia el idioma y el nombre de categoría traducido cambió
+  useEffect(() => {
+    if (
+      selectedCategory !== 'TODOS' &&
+      selectedCategory !== 'DESTACADOS' &&
+      !categories.includes(selectedCategory)
+    ) {
+      setSelectedCategory('TODOS');
+    }
+  }, [categories, selectedCategory]);
+
   const hasDestacados = useMemo(() => productos.some((p) => p.destacado), [productos]);
 
   const filtered = useMemo(() => {
     const q = normalizeSearch(searchQuery);
     return productos.filter((p) => {
       if (selectedCategory === 'DESTACADOS' && !p.destacado) return false;
-      if (selectedCategory !== 'TODOS' && selectedCategory !== 'DESTACADOS' && p.categoria !== selectedCategory) return false;
+      if (
+        selectedCategory !== 'TODOS' &&
+        selectedCategory !== 'DESTACADOS' &&
+        p.categoria !== selectedCategory
+      ) {
+        return false;
+      }
       if (!q) return true;
-      return normalizeSearch(`${p.nombre} ${p.nombreEn || ''} ${p.descripcion} ${p.categoria}`).includes(q);
+      return normalizeSearch(
+        `${p.nombre} ${p.nombreOriginal || ''} ${p.descripcion} ${p.categoria}`
+      ).includes(q);
     });
   }, [productos, searchQuery, selectedCategory]);
 
   const sections = useMemo(() => {
     if (selectedCategory !== 'TODOS' || searchQuery.trim() !== '') {
       const title =
-        selectedCategory === 'DESTACADOS' ? t('featured') : selectedCategory === 'TODOS' ? t('search') : catLabel(lang, selectedCategory);
+        selectedCategory === 'DESTACADOS'
+          ? t('featured')
+          : selectedCategory === 'TODOS'
+          ? t('search')
+          : selectedCategory;
       return [{ category: title, items: filtered }];
     }
     const map = new Map();
@@ -298,17 +291,25 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
       if (!map.has(p.categoria)) map.set(p.categoria, []);
       map.get(p.categoria).push(p);
     });
-    return Array.from(map.entries()).map(([category, items]) => ({ category: catLabel(lang, category), items }));
-  }, [filtered, selectedCategory, searchQuery, lang, t]);
+    return Array.from(map.entries()).map(([category, items]) => ({ category, items }));
+  }, [filtered, selectedCategory, searchQuery, t]);
 
   const simpleLine = (productId) =>
-    lines.find((l) => l.productId === productId && (!l.selectedOptions || l.selectedOptions.length === 0));
+    lines.find(
+      (l) =>
+        l.productId === productId &&
+        (!l.selectedOptions || l.selectedOptions.length === 0) &&
+        !l.itemNote
+    );
 
   const handlePlus = (prod) => {
     if (!prod.disponible) return;
     const hasGroups = Array.isArray(prod.gruposOpciones) && prod.gruposOpciones.length > 0;
-    if (hasGroups) setActiveProduct(prod);
-    else addConfiguredProduct(prod, [], 1);
+    if (hasGroups) {
+      setActiveProductId(prod.id);
+    } else {
+      addConfiguredProduct(prod, [], 1, '');
+    }
   };
 
   const toggleTheme = () => {
@@ -316,21 +317,34 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
     setTemaOverride(next);
     writeLS(`tema:${slug}`, next);
   };
-  const toggleLang = () => {
-    const next = lang === 'es' ? 'en' : 'es';
-    setLangState(next);
-    writeLS(`lang:${slug}`, next);
-  };
 
-  const statusLabel = statusCO.isPausedToday ? t('paused') : statusCO.isOpen ? t('open') : t('closed');
-  const statusDot = statusCO.isPausedToday ? 'bg-amber-500' : statusCO.isOpen ? 'bg-emerald-500' : 'bg-rose-500';
-  const isList = cliente?.layout === 'lista';
+  const statusLabel = statusCO.isPausedToday
+    ? t('paused')
+    : statusCO.isOpen
+    ? t('open')
+    : t('closed');
+  const statusDot = statusCO.isPausedToday
+    ? 'bg-amber-500'
+    : statusCO.isOpen
+    ? 'bg-emerald-500'
+    : 'bg-rose-500';
+
+  const isList = displayCliente?.layout === 'lista';
   const cartBarVisible = canOrder && totalItems > 0;
 
-  const chip = (active) =>
-    `h-9 px-3.5 shrink-0 r-chip text-[13px] font-bold border cursor-pointer ${active ? 'bg-brand border-brand' : 'theme-muted theme-border'}`;
+  const addressLine = [displayCliente.direccionFisica, displayCliente.ciudad]
+    .filter(Boolean)
+    .join(', ');
+  const mapsUrl = addressLine
+    ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(
+        `${displayCliente.nombre}, ${addressLine}`
+      )}`
+    : '';
 
-  const priceCls = `price text-[16px] font-extrabold tabular-nums ${estilo === 'urbano' ? 'text-brand' : ''}`;
+  const chip = (active) =>
+    `h-8 px-3.5 shrink-0 r-chip text-[13px] font-bold border cursor-pointer transition ${
+      active ? 'bg-brand border-brand' : 'theme-muted theme-border'
+    }`;
 
   const badges = (prod) => (
     <>
@@ -349,92 +363,182 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
 
   return (
     <div data-tema={tema} data-estilo={estilo} className="min-h-screen theme-bg flex flex-col">
-      <div className="sticky top-0 z-30 theme-bg border-b theme-border">
-        <div className="px-3 pt-2.5 pb-2 flex items-center gap-2.5">
-          <StoreLogo cliente={cliente} size={40} />
-          <div className="min-w-0 flex-1">
-            <h1 className="h-display text-[16px] font-extrabold leading-tight truncate">{cliente.nombre}</h1>
-            <div className="mt-0.5 flex items-center gap-2 text-[11px]">
-              <span className="inline-flex items-center gap-1.5 px-2 py-0.5 r-chip theme-muted border theme-border font-bold">
-                <span className={`w-1.5 h-1.5 rounded-full ${statusDot}`} />
-                <span>{statusLabel}</span>
-              </span>
-              <button
-                type="button"
-                onClick={() => setInfoOpen(true)}
-                className="font-bold underline underline-offset-2 theme-text-muted py-1 cursor-pointer"
-              >
-                {t('info')}
-              </button>
+      {/* Encabezado superior + franja natural de información + barra sticky de categorías */}
+      <header className="theme-bg border-b theme-border">
+        <div className="max-w-4xl mx-auto px-3 pt-2.5 pb-2 space-y-1.5">
+          {/* Fila 1: Logo + Nombre + Controles derechos */}
+          <div className="flex items-center justify-between gap-2.5">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <StoreLogo cliente={displayCliente} size={38} />
+              <div className="min-w-0">
+                <h1 className="h-display text-[16px] sm:text-[18px] font-extrabold leading-tight truncate">
+                  {displayCliente.nombre}
+                </h1>
+                {isTranslating && (
+                  <span className="block text-[11px] font-semibold text-brand">
+                    {t('translating')}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 shrink-0">
+              {showSearchBtn && (
+                <IconBtn
+                  label={t('search')}
+                  active={searchOpen}
+                  onClick={() => setSearchOpen((v) => !v)}
+                >
+                  <Search className="w-4 h-4" />
+                </IconBtn>
+              )}
+
+              {bilingue && (
+                <div
+                  className="inline-flex items-center h-9 r-card border theme-border theme-muted p-0.5 text-[11px] font-extrabold"
+                  role="group"
+                  aria-label={t('switchLang')}
+                >
+                  <button
+                    type="button"
+                    onClick={() => setLang('es')}
+                    className={`h-7 px-2 rounded-md cursor-pointer ${
+                      lang === 'es' ? 'bg-brand' : 'theme-text-muted'
+                    }`}
+                  >
+                    ES
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLang('en')}
+                    className={`h-7 px-2 rounded-md cursor-pointer ${
+                      lang === 'en' ? 'bg-brand' : 'theme-text-muted'
+                    }`}
+                  >
+                    EN
+                  </button>
+                </div>
+              )}
+
+              {canToggleTheme && (
+                <IconBtn
+                  label={tema === 'oscuro' ? t('toLight') : t('toDark')}
+                  onClick={toggleTheme}
+                >
+                  {tema === 'oscuro' ? (
+                    <Sun className="w-4 h-4" />
+                  ) : (
+                    <Moon className="w-4 h-4" />
+                  )}
+                </IconBtn>
+              )}
             </div>
           </div>
 
-          <div className="flex items-center gap-1 shrink-0">
-            {showSearchBtn && (
-              <IconBtn label={t('search')} active={searchOpen} onClick={() => setSearchOpen((v) => !v)}>
-                <Search className="w-4 h-4" />
-              </IconBtn>
+          {/* Franja natural compacta con Estado, Horario corto y Dirección clicable a Google Maps */}
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] theme-text-muted leading-snug">
+            <span className="inline-flex items-center gap-1.5 font-extrabold text-[var(--text-main)]">
+              <span className={`w-2 h-2 rounded-full ${statusDot}`} />
+              <span>{statusLabel}</span>
+            </span>
+
+            {displayCliente.horarioTexto && (
+              <span className="inline-flex items-center gap-1">
+                <Clock className="w-3.5 h-3.5 shrink-0 text-brand" />
+                <span>{displayCliente.horarioTexto}</span>
+              </span>
             )}
-            {bilingue && (
-              <IconBtn label={t('switchLang')} onClick={toggleLang}>
-                {lang === 'es' ? 'EN' : 'ES'}
-              </IconBtn>
-            )}
-            {canToggleTheme && (
-              <IconBtn label={tema === 'oscuro' ? t('toLight') : t('toDark')} onClick={toggleTheme}>
-                {tema === 'oscuro' ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
-              </IconBtn>
+
+            {addressLine && (
+              <a
+                href={mapsUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 font-semibold underline underline-offset-2 hover:text-brand"
+              >
+                <MapPin className="w-3.5 h-3.5 shrink-0 text-brand" />
+                <span className="truncate max-w-[240px] sm:max-w-none">{addressLine}</span>
+                <ExternalLink className="w-3 h-3 shrink-0 opacity-75" />
+              </a>
             )}
           </div>
         </div>
+      </header>
 
-        {searchOpen && showSearchBtn && (
-          <div className="px-3 pb-2 relative">
-            <Search className="pointer-events-none absolute left-6 top-1/2 -translate-y-1/2 -mt-1 w-4 h-4 theme-text-muted" />
-            <input
-              type="search"
-              autoFocus
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder={t('searchPh')}
-              aria-label={t('search')}
-              className="w-full h-11 pl-10 pr-10 r-card text-[16px] theme-muted border theme-border focus:outline-none focus:border-brand"
-            />
-            {searchQuery && (
+      {/* Barra sticky de buscador (cuando se activa) + pills de categorías */}
+      <div className="sticky top-0 z-30 theme-bg border-b theme-border">
+        <div className="max-w-4xl mx-auto px-3 py-2 space-y-2">
+          {searchOpen && showSearchBtn && (
+            <div className="relative">
+              <Search className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 theme-text-muted" />
+              <input
+                type="search"
+                autoFocus
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder={t('searchPh')}
+                aria-label={t('search')}
+                className="w-full h-10 pl-10 pr-10 r-card text-[16px] theme-muted border theme-border focus:outline-none focus:border-brand"
+              />
+              {searchQuery && (
+                <button
+                  type="button"
+                  onClick={() => setSearchQuery('')}
+                  aria-label={t('close')}
+                  className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              )}
+            </div>
+          )}
+
+          <nav
+            className="flex items-center gap-1.5 overflow-x-auto no-scrollbar"
+            aria-label="Categorías"
+          >
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('TODOS')}
+              className={chip(selectedCategory === 'TODOS')}
+            >
+              {t('all')}
+            </button>
+            {hasDestacados && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
-                aria-label={t('close')}
-                className="absolute right-4 top-1/2 -translate-y-1/2 -mt-1 w-8 h-8 flex items-center justify-center cursor-pointer"
+                onClick={() => setSelectedCategory('DESTACADOS')}
+                className={chip(selectedCategory === 'DESTACADOS')}
               >
-                <X className="w-4 h-4" />
+                {t('featured')}
               </button>
             )}
-          </div>
-        )}
-
-        <nav className="px-3 pb-2 flex items-center gap-1.5 overflow-x-auto no-scrollbar" aria-label="Categorías">
-          <button type="button" onClick={() => setSelectedCategory('TODOS')} className={chip(selectedCategory === 'TODOS')}>
-            {t('all')}
-          </button>
-          {hasDestacados && (
-            <button type="button" onClick={() => setSelectedCategory('DESTACADOS')} className={chip(selectedCategory === 'DESTACADOS')}>
-              {t('featured')}
-            </button>
-          )}
-          {categories.map((cat) => (
-            <button key={cat} type="button" onClick={() => setSelectedCategory(cat)} className={chip(selectedCategory === cat)}>
-              {catLabel(lang, cat)}
-            </button>
-          ))}
-        </nav>
+            {categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setSelectedCategory(cat)}
+                className={chip(selectedCategory === cat)}
+              >
+                {cat}
+              </button>
+            ))}
+          </nav>
+        </div>
       </div>
 
-      <main className={`flex-1 w-full max-w-3xl mx-auto px-3 pt-3 space-y-5 ${cartBarVisible ? 'pb-4' : 'pb-6'}`}>
+      {/* Contenido del catálogo */}
+      <main
+        className={`flex-1 w-full max-w-4xl mx-auto px-3 pt-3 space-y-5 ${
+          cartBarVisible ? 'pb-6' : 'pb-8'
+        }`}
+      >
         {statusCO.isPausedToday && (
-          <div className="p-3 r-card bg-amber-100 text-amber-950 border border-amber-300 text-[13px]">
+          <div className="p-3.5 r-card border theme-alert-warn text-[13px]">
             <p className="font-extrabold">{t('pausedTitle')}</p>
-            {cliente.mensajePausa && <p className="mt-0.5">{cliente.mensajePausa}</p>}
+            {displayCliente.mensajePausa && (
+              <p className="mt-0.5 opacity-95">{displayCliente.mensajePausa}</p>
+            )}
           </div>
         )}
 
@@ -455,14 +559,24 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
         ) : (
           sections.map((sec) => (
             <section key={sec.category} className="space-y-2">
-              <h2 className="h-display text-[15px] font-extrabold theme-text-muted px-0.5">{sec.category}</h2>
+              <h2 className="h-display text-[15px] font-extrabold theme-text-muted px-0.5">
+                {sec.category}
+              </h2>
 
-              <div className={isList ? 'r-card border theme-border theme-card overflow-hidden divide-y theme-border' : 'grid grid-cols-1 md:grid-cols-2 gap-2.5'}>
+              <div
+                className={
+                  isList
+                    ? 'r-card border theme-border theme-card overflow-hidden divide-y theme-border'
+                    : 'grid grid-cols-1 md:grid-cols-2 gap-2.5'
+                }
+              >
                 {sec.items.map((prod) => {
-                  const hasGroups = Array.isArray(prod.gruposOpciones) && prod.gruposOpciones.length > 0;
+                  const hasGroups =
+                    Array.isArray(prod.gruposOpciones) && prod.gruposOpciones.length > 0;
                   const qtyTotal = getProductTotalQty(prod.id);
                   const sl = simpleLine(prod.id);
                   const showImg = Boolean(prod.imagen_url) && !brokenImages[prod.id];
+
                   const control = (
                     <AddControl
                       prod={prod}
@@ -480,69 +594,112 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
                     return (
                       <article
                         key={prod.id}
-                        onClick={() => setActiveProduct(prod)}
-                        className={`p-3 flex items-center gap-3 cursor-pointer ${!prod.disponible ? 'opacity-60' : ''}`}
+                        onClick={() => setActiveProductId(prod.id)}
+                        className={`p-3 flex items-center justify-between gap-3 cursor-pointer ${
+                          !prod.disponible ? 'opacity-55' : ''
+                        }`}
                       >
-                        {showImg && (
-                          <img
-                            src={prod.imagen_url}
-                            alt=""
-                            loading="lazy"
-                            onError={() => setBrokenImages((p) => ({ ...p, [prod.id]: true }))}
-                            className="w-14 h-14 r-card object-cover border theme-border shrink-0"
-                          />
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <div className="flex flex-wrap gap-1 mb-0.5">{badges(prod)}</div>
-                          <h3 className="h-display text-[15px] font-bold leading-snug">{pName(prod, lang)}</h3>
-                          {pDesc(prod, lang) && (
-                            <p className="text-[13px] theme-text-muted leading-snug line-clamp-2">{pDesc(prod, lang)}</p>
+                        <div className="flex items-center gap-3 min-w-0 flex-1">
+                          {showImg && (
+                            <img
+                              src={prod.imagen_url}
+                              alt={prod.nombre}
+                              loading="lazy"
+                              onError={() =>
+                                setBrokenImages((p) => ({ ...p, [prod.id]: true }))
+                              }
+                              className={`w-14 h-14 r-card object-cover border theme-border shrink-0 ${
+                                !prod.disponible ? 'grayscale' : ''
+                              }`}
+                            />
                           )}
-                          <p className={`${priceCls} mt-0.5`}>{formatCOP(prod.precio)}</p>
+                          <div className="min-w-0 flex-1">
+                            {(prod.destacado || !prod.disponible) && (
+                              <div className="flex flex-wrap gap-1 mb-0.5">{badges(prod)}</div>
+                            )}
+                            <h3 className="h-display text-[15px] font-bold leading-snug">
+                              {prod.nombre}
+                            </h3>
+                            {prod.descripcion && (
+                              <p className="text-[13px] theme-text-muted leading-snug line-clamp-2">
+                                {prod.descripcion}
+                              </p>
+                            )}
+                            <div className="mt-1 flex items-center gap-2">
+                              <span className="price-text text-[16px] font-extrabold tabular-nums">
+                                {formatCOP(prod.precio)}
+                              </span>
+                              {hasGroups && (
+                                <span className="text-[11px] font-bold text-brand">
+                                  · {t('withOptions')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
                         </div>
+
                         {control}
                       </article>
                     );
                   }
 
+                  /* Tarjeta visual: si tiene foto la muestra a la derecha; si NO tiene foto, se adapta limpia a todo el ancho sin recuadros vacíos */
                   return (
                     <article
                       key={prod.id}
-                      onClick={() => setActiveProduct(prod)}
-                      className={`p-3 r-card border theme-card flex gap-3 cursor-pointer ${
-                        qtyTotal > 0 ? 'border-brand' : 'theme-border'
-                      } ${!prod.disponible ? 'opacity-60' : ''}`}
+                      onClick={() => setActiveProductId(prod.id)}
+                      className={`p-3.5 r-card border theme-card flex items-stretch justify-between gap-3 cursor-pointer ${
+                        qtyTotal > 0 ? 'border-brand border-2' : 'theme-border'
+                      } ${!prod.disponible ? 'opacity-55' : ''}`}
                     >
-                      <div className="min-w-0 flex-1 flex flex-col">
-                        <div className="flex flex-wrap gap-1 mb-0.5">{badges(prod)}</div>
-                        <h3 className="h-display text-[15px] font-bold leading-snug">{pName(prod, lang)}</h3>
-                        {pDesc(prod, lang) && (
-                          <p className="mt-0.5 text-[13px] theme-text-muted leading-snug line-clamp-2">{pDesc(prod, lang)}</p>
-                        )}
-                        <div className="mt-auto pt-2 flex items-center justify-between gap-2">
+                      <div className="min-w-0 flex-1 flex flex-col justify-between">
+                        <div>
+                          {(prod.destacado || !prod.disponible) && (
+                            <div className="flex flex-wrap gap-1 mb-1">{badges(prod)}</div>
+                          )}
+                          <h3 className="h-display text-[15px] sm:text-[16px] font-bold leading-snug">
+                            {prod.nombre}
+                          </h3>
+                          {prod.descripcion && (
+                            <p className="mt-0.5 text-[13px] theme-text-muted leading-snug line-clamp-2">
+                              {prod.descripcion}
+                            </p>
+                          )}
+                        </div>
+
+                        <div className="pt-2.5 flex items-center justify-between gap-2">
                           <div>
-                            <p className={priceCls}>{formatCOP(prod.precio)}</p>
-                            {hasGroups && <p className="text-[11px] font-bold text-brand">{t('withOptions')}</p>}
+                            <p className="price-text text-[16px] sm:text-[17px] font-extrabold tabular-nums">
+                              {formatCOP(prod.precio)}
+                            </p>
+                            {hasGroups && (
+                              <p className="text-[11px] font-bold text-brand">
+                                {t('withOptions')}
+                              </p>
+                            )}
                           </div>
-                          {control}
+                          {!showImg && control}
                         </div>
                       </div>
 
-                      <div className="w-[92px] h-[92px] r-card overflow-hidden border theme-border theme-muted shrink-0 self-start">
-                        {showImg ? (
-                          <img
-                            src={prod.imagen_url}
-                            alt={prod.nombre}
-                            loading="lazy"
-                            onError={() => setBrokenImages((p) => ({ ...p, [prod.id]: true }))}
-                            className={`w-full h-full object-cover ${!prod.disponible ? 'grayscale' : ''}`}
-                          />
-                        ) : (
-                          <div className="w-full h-full bg-brand-soft text-brand flex items-center justify-center font-extrabold text-lg select-none">
-                            {getInitials(prod.nombre)}
+                      {showImg && (
+                        <div className="flex flex-col items-end justify-between gap-2 shrink-0">
+                          <div className="w-[84px] h-[84px] sm:w-[92px] sm:h-[92px] r-card overflow-hidden border theme-border">
+                            <img
+                              src={prod.imagen_url}
+                              alt={prod.nombre}
+                              loading="lazy"
+                              onError={() =>
+                                setBrokenImages((p) => ({ ...p, [prod.id]: true }))
+                              }
+                              className={`w-full h-full object-cover ${
+                                !prod.disponible ? 'grayscale' : ''
+                              }`}
+                            />
                           </div>
-                        )}
-                      </div>
+                          {control}
+                        </div>
+                      )}
                     </article>
                   );
                 })}
@@ -552,23 +709,64 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
         )}
       </main>
 
-      <footer className={`border-t theme-border px-4 py-5 text-center text-[11px] theme-text-muted space-y-1.5 ${cartBarVisible ? 'pb-24' : ''}`}>
+      {/* Footer discreto con firma clicable, legal y última actualización */}
+      <footer
+        className={`border-t theme-border px-4 py-6 text-center text-[11px] theme-text-muted space-y-2 ${
+          cartBarVisible ? 'pb-24' : ''
+        }`}
+      >
         <p>
-          {t('pricesCop')} ·{' '}
-          <button type="button" onClick={() => onNavigate(`/${slug}/carta`)} className="underline cursor-pointer">
+          {t('pricesCop')} · {t('updated')}:{' '}
+          <strong>{formatUpdatedAtCO(updatedAt, lang === 'en' ? 'en-CO' : 'es-CO')}</strong>
+        </p>
+        <p className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
+          <button
+            type="button"
+            onClick={() => onNavigate(`/${slug}/carta`)}
+            className="underline cursor-pointer hover:text-brand"
+          >
             {t('cartaPdf')}
-          </button>{' '}
-          ·{' '}
-          <button type="button" onClick={() => onNavigate(`/${slug}/qr`)} className="underline cursor-pointer">
+          </button>
+          <span>·</span>
+          <button
+            type="button"
+            onClick={() => onNavigate(`/${slug}/qr`)}
+            className="underline cursor-pointer hover:text-brand"
+          >
             {t('qr')}
           </button>
+          <span>·</span>
+          <button
+            type="button"
+            onClick={() => onNavigate('/privacidad')}
+            className="underline cursor-pointer hover:text-brand"
+          >
+            {t('privacyLink')}
+          </button>
+          <span>·</span>
+          <button
+            type="button"
+            onClick={() => onNavigate('/terminos')}
+            className="underline cursor-pointer hover:text-brand"
+          >
+            {t('termsLink')}
+          </button>
         </p>
-        <p>{SIGNATURE}</p>
+        <p>
+          <a
+            href="https://oscarcruzdev.netlify.app/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:underline font-semibold"
+          >
+            Desarrollado por Oscar Cruz · Soluciones Digitales · Bogotá, Colombia
+          </a>
+        </p>
       </footer>
 
       {cartBarVisible && (
         <div className="fixed inset-x-0 bottom-0 z-40 p-3 theme-bg border-t theme-border">
-          <div className="max-w-3xl mx-auto">
+          <div className="max-w-4xl mx-auto">
             <button
               type="button"
               onClick={() => setIsCheckoutOpen(true)}
@@ -577,7 +775,8 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
               <span className="flex items-center gap-2">
                 <ShoppingBag className="w-5 h-5" />
                 <span>
-                  {t('viewOrder')} ({totalItems} {totalItems === 1 ? t('itemOne') : t('itemMany')})
+                  {t('viewOrder')} ({totalItems}{' '}
+                  {totalItems === 1 ? t('itemOne') : t('itemMany')})
                 </span>
               </span>
               <span className="tabular-nums">{formatCOP(subtotal)}</span>
@@ -586,30 +785,24 @@ export function CatalogView({ cliente, slug, updatedAt, initialProductId, onNavi
         </div>
       )}
 
-      {infoOpen && <InfoSheet cliente={cliente} updatedAt={updatedAt} lang={lang} t={t} onClose={() => setInfoOpen(false)} />}
-
       <ProductOptionsModal
         producto={activeProduct}
         slug={slug}
         canOrder={canOrder}
-        lang={lang}
         t={t}
-        onClose={() => setActiveProduct(null)}
+        onClose={() => setActiveProductId('')}
         onConfirmAdd={addConfiguredProduct}
       />
 
       <CheckoutDrawerModal
         isOpen={isCheckoutOpen}
         onClose={() => setIsCheckoutOpen(false)}
-        cliente={cliente}
+        cliente={displayCliente}
         slug={slug}
         lines={lines}
         subtotal={subtotal}
         t={t}
-        lineName={(l) => {
-          const p = prodMap.get(l.productId);
-          return p ? pName(p, lang) : l.nombre;
-        }}
+        lineName={(l) => prodMap.get(l.productId)?.nombre || l.nombre}
         onIncrementLine={incrementLine}
         onDecrementLine={decrementLine}
         onRemoveLine={removeLine}

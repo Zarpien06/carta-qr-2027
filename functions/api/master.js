@@ -141,7 +141,7 @@ export async function onRequestPost(context) {
   const action = String(body?.action || '').trim();
   const slug = sanitizeSlug(body?.slug);
 
-  if (!slug || ['master', 'api', 'assets'].includes(slug)) {
+  if (!slug || ['master', 'api', 'assets', 'ingresar', 'privacidad', 'terminos'].includes(slug)) {
     return jsonResponse({ ok: false, error: 'Slug inválido o reservado.' }, 400);
   }
 

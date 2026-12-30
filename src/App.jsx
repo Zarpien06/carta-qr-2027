@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { AlertOctagon, ArrowLeft, Loader2, PauseOctagon } from 'lucide-react';
+import { AlertOctagon, ArrowLeft, PauseOctagon, RefreshCw } from 'lucide-react';
 import { applyBrandColor, parseAppRoute } from './utils/colombia';
 import { useClientCatalog } from './hooks/useClientCatalog';
+import { CatalogSkeleton } from './components/CatalogSkeleton';
 import { LandingView } from './components/LandingView';
+import { OwnerLoginView } from './components/OwnerLoginView';
+import { LegalView } from './components/LegalView';
 import { CatalogView } from './components/CatalogView';
 import { PrintableMenuView } from './components/PrintableMenuView';
 import { QrPosterView } from './components/QrPosterView';
@@ -33,6 +36,7 @@ export default function App() {
     notFound,
     canEdit,
     isLoading,
+    error,
     reloadCatalog,
     applyPublishedUpdate,
   } = useClientCatalog(needsClient ? route.slug : '', {
@@ -41,7 +45,19 @@ export default function App() {
 
   useEffect(() => {
     if (route.view === 'landing') {
-      document.title = 'CartaQR — Carta Digital + Carta Física PDF + Pedidos WhatsApp';
+      document.title = 'CartaQR — Menú Digital, Carta Física PDF y Pedidos por WhatsApp';
+      return;
+    }
+    if (route.view === 'ingresar') {
+      document.title = 'Ingresar · CartaQR';
+      return;
+    }
+    if (route.view === 'privacidad') {
+      document.title = 'Política de Privacidad · CartaQR';
+      return;
+    }
+    if (route.view === 'terminos') {
+      document.title = 'Términos de Uso · CartaQR';
       return;
     }
     if (route.view === 'master') {
@@ -66,15 +82,40 @@ export default function App() {
     return <LandingView onNavigate={navigate} />;
   }
 
+  if (route.view === 'ingresar') {
+    return <OwnerLoginView onNavigate={navigate} />;
+  }
+
+  if (route.view === 'privacidad' || route.view === 'terminos') {
+    return <LegalView mode={route.view} onNavigate={navigate} />;
+  }
+
   if (route.view === 'master') {
     return <MasterPanelView onNavigate={navigate} />;
   }
 
+  // Skeleton limpio durante la primera carga (nunca pantallas vacías ni estados rotos)
   if (isLoading && !cliente) {
+    return <CatalogSkeleton />;
+  }
+
+  // Manejo de error de red con botón de reintento limpio
+  if (error && !cliente && !notFound) {
     return (
-      <div className="min-h-screen bg-[#FFFFFF] text-[#111111] flex flex-col items-center justify-center gap-3 p-4">
-        <Loader2 className="w-7 h-7 animate-spin text-[#EA580C]" />
-        <p className="text-[15px] font-bold">Cargando carta...</p>
+      <div className="min-h-screen bg-[#FAFAFA] text-[#111111] flex items-center justify-center p-4">
+        <div className="max-w-md w-full rounded-2xl bg-white border border-[#E5E5E5] p-6 text-center space-y-4">
+          <AlertOctagon className="w-9 h-9 text-amber-600 mx-auto" />
+          <h1 className="text-lg font-extrabold">Conexión inestable</h1>
+          <p className="text-sm text-[#525252]">{error}</p>
+          <button
+            type="button"
+            onClick={reloadCatalog}
+            className="h-11 px-5 rounded-xl text-sm font-extrabold bg-[#111111] text-white inline-flex items-center justify-center gap-2 cursor-pointer"
+          >
+            <RefreshCw className="w-4 h-4" />
+            <span>Reintentar carga</span>
+          </button>
+        </div>
       </div>
     );
   }
@@ -127,7 +168,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => navigate('/')}
-            className="h-11 px-5 rounded-xl text-sm font-bold bg-[#F6F6F6] border border-[#E5E5E5] text-[#111111] cursor-pointer"
+            className="h-11 px-5 rounded-xl text-sm font-bold bg-[#F5F5F5] border border-[#E5E5E5] text-[#111111] cursor-pointer"
           >
             Volver al inicio
           </button>

@@ -3,18 +3,12 @@ const copFormatter = new Intl.NumberFormat('es-CO', {
   minimumFractionDigits: 0,
 });
 
-/**
- * Cumplimiento de precios Colombia: siempre precios completos en COP ($18.000), nunca abreviados (18K).
- */
 export function formatCOP(value) {
   const num = Number(value);
   const safe = Number.isFinite(num) ? Math.max(0, Math.round(num)) : 0;
   return `$${copFormatter.format(safe)}`;
 }
 
-/**
- * Limpia automáticamente '$', puntos, comas y espacios al escribir precios en celular.
- */
 export function parseCleanCOP(raw) {
   if (typeof raw === 'number') {
     return Number.isFinite(raw) ? Math.max(0, Math.round(raw)) : 0;
@@ -29,9 +23,6 @@ export function parseCleanCOP(raw) {
   return Number.isFinite(parsed) ? Math.max(0, parsed) : 0;
 }
 
-/**
- * Normalización tolerante a tildes y eñes para el buscador de productos.
- */
 export function normalizeSearch(text) {
   return String(text || '')
     .toLowerCase()
@@ -40,9 +31,6 @@ export function normalizeSearch(text) {
     .trim();
 }
 
-/**
- * Limpia el número de WhatsApp e inyecta automáticamente el indicativo 57 si son 10 dígitos móviles de Colombia.
- */
 export function normalizeWhatsappCO(rawPhone) {
   const digits = String(rawPhone || '').replace(/[^\d]/g, '');
   if (digits.length === 10 && digits.startsWith('3')) {
@@ -51,14 +39,13 @@ export function normalizeWhatsappCO(rawPhone) {
   return digits;
 }
 
-/**
- * Formatea fecha ISO de última actualización (`updated_at`) en zona horaria `America/Bogota`.
- */
 export function formatUpdatedAtCO(isoString, locale = 'es-CO') {
-  if (!isoString) return 'Actualizado recientemente';
+  if (!isoString) return locale.startsWith('en') ? 'Recently updated' : 'Actualizado recientemente';
   try {
     const date = new Date(isoString);
-    if (Number.isNaN(date.getTime())) return 'Actualizado recientemente';
+    if (Number.isNaN(date.getTime())) {
+      return locale.startsWith('en') ? 'Recently updated' : 'Actualizado recientemente';
+    }
     return new Intl.DateTimeFormat(locale, {
       timeZone: 'America/Bogota',
       day: 'numeric',
@@ -69,16 +56,12 @@ export function formatUpdatedAtCO(isoString, locale = 'es-CO') {
       hour12: true,
     }).format(date);
   } catch {
-    return 'Actualizado recientemente';
+    return locale.startsWith('en') ? 'Recently updated' : 'Actualizado recientemente';
   }
 }
 
-/**
- * Evalúa si el comercio está abierto ahora según la hora oficial de Colombia (`America/Bogota`)
- * y si tiene activado "Pausar pedidos hoy".
- */
 export function getColombiaStatus(cliente) {
-  const paused = Boolean(cliente?.pausarPedidosHoy);
+  const paused = Boolean(cliente?.pedidosPausados ?? cliente?.pausarPedidosHoy);
   let bogotaNow = '';
   let isOpenBySchedule = true;
 
@@ -108,7 +91,6 @@ export function getColombiaStatus(cliente) {
       if (closeMin >= openMin) {
         isOpenBySchedule = nowMinutes >= openMin && nowMinutes <= closeMin;
       } else {
-        // Horario nocturno que cruza medianoche (ej. 18:00 a 02:00)
         isOpenBySchedule = nowMinutes >= openMin || nowMinutes <= closeMin;
       }
     }
@@ -124,18 +106,12 @@ export function getColombiaStatus(cliente) {
   };
 }
 
-/**
- * Detecta navegadores internos (WebViews) de Instagram, TikTok o Facebook.
- */
 export function detectInAppBrowser() {
   if (typeof navigator === 'undefined') return false;
   const ua = navigator.userAgent || '';
   return /Instagram|BytedanceWebview|musical_ly|TikTok|FBAN|FBAV/i.test(ua);
 }
 
-/**
- * Aplica variables CSS del color de marca con contraste AA garantizado.
- */
 export function applyBrandColor(hexColor) {
   if (typeof document === 'undefined') return;
   const clean = String(hexColor || '#EA580C').trim().replace('#', '');
@@ -158,7 +134,7 @@ export function applyBrandColor(hexColor) {
     return s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
   };
   const lum = 0.2126 * toLin(r) + 0.7152 * toLin(g) + 0.0722 * toLin(b);
-  const contrast = lum > 0.56 ? '#0f172a' : '#ffffff';
+  const contrast = lum > 0.56 ? '#111111' : '#ffffff';
 
   const root = document.documentElement;
   root.style.setProperty('--brand-primary', `#${valid.toUpperCase()}`);
@@ -167,8 +143,130 @@ export function applyBrandColor(hexColor) {
 }
 
 /**
- * Parsea la ruta actual soportando rutas limpias y parámetros legacy `?c=<slug>`.
+ * Normaliza defensivamente cualquier `config_json` con valores por defecto seguros
+ * para evitar errores en primera carga o tiendas creadas con esquemas previos.
  */
+export function withSafeClientDefaults(rawConfig, fallbackSlug = '') {
+  const src = rawConfig && typeof rawConfig === 'object' ? rawConfig : {};
+  const slug = String(src.slug || fallbackSlug || '').trim().toLowerCase();
+  const estilo = ['claro', 'urbano', 'editorial'].includes(src.estilo) ? src.estilo : 'claro';
+  const layout = ['lista', 'tarjetas'].includes(src.layout) ? src.layout : 'tarjetas';
+
+  const rawModo = String(src.modoOperacion || 'whatsapp').toLowerCase();
+  const carritoActivo =
+    src.carritoActivo !== undefined ? Boolean(src.carritoActivo) : rawModo !== 'solo_carta';
+
+  const pedidosPausados = Boolean(src.pedidosPausados ?? src.pausarPedidosHoy ?? false);
+
+  const productos = Array.isArray(src.productos)
+    ? src.productos
+        .filter((p) => p && typeof p === 'object' && String(p.nombre || '').trim())
+        .map((p, idx) => ({
+          id: String(p.id || `${slug || 'item'}-p-${idx + 1}`),
+          categoria: String(p.categoria || 'Menú Principal').trim() || 'Menú Principal',
+          nombre: String(p.nombre || '').trim(),
+          descripcion: String(p.descripcion || '').trim(),
+          precio: parseCleanCOP(p.precio),
+          imagen_url: String(p.imagen_url || '').trim(),
+          disponible: p.disponible !== undefined ? Boolean(p.disponible) : true,
+          destacado: Boolean(p.destacado),
+          gruposOpciones: Array.isArray(p.gruposOpciones)
+            ? p.gruposOpciones
+                .filter((g) => g && typeof g === 'object' && String(g.nombre || '').trim())
+                .map((g) => {
+                  const opciones = Array.isArray(g.opciones)
+                    ? g.opciones
+                        .filter((o) => o && String(o.nombre || '').trim())
+                        .map((o) => ({
+                          nombre: String(o.nombre).trim(),
+                          precio: parseCleanCOP(o.precio),
+                        }))
+                    : [];
+                  const obligatorio = Boolean(g.obligatorio);
+                  const min = obligatorio ? Math.max(1, Number(g.min) || 1) : Math.max(0, Number(g.min) || 0);
+                  const max = Math.max(min, Number(g.max) || 1);
+                  return {
+                    nombre: String(g.nombre).trim(),
+                    obligatorio,
+                    min,
+                    max,
+                    opciones,
+                  };
+                })
+                .filter((g) => g.opciones.length > 0)
+            : [],
+        }))
+    : [];
+
+  const zonasDomicilio = Array.isArray(src.zonasDomicilio)
+    ? src.zonasDomicilio
+        .filter((z) => z && String(z.nombre || '').trim())
+        .map((z, idx) => ({
+          id: String(z.id || `zona-${idx + 1}`),
+          nombre: String(z.nombre).trim(),
+          precio: parseCleanCOP(z.precio),
+          pedidoMinimo: parseCleanCOP(z.pedidoMinimo),
+        }))
+    : [];
+
+  const pagosSrc = src.pagos && typeof src.pagos === 'object' ? src.pagos : {};
+
+  return {
+    slug,
+    nombre: String(src.nombre || slug || 'Catálogo Digital').trim(),
+    subtitulo: String(src.subtitulo || '').trim(),
+    whatsapp: normalizeWhatsappCO(src.whatsapp || ''),
+    ciudad: String(src.ciudad || '').trim(),
+    direccionFisica: String(src.direccionFisica || '').trim(),
+    horarioTexto: String(src.horarioTexto || src.horario || '').trim(),
+    horaApertura: String(src.horaApertura || '').trim(),
+    horaCierre: String(src.horaCierre || '').trim(),
+    pedidosPausados,
+    pausarPedidosHoy: pedidosPausados,
+    mensajePausa: String(src.mensajePausa || '').trim(),
+    layout,
+    estilo,
+    temaPorDefecto:
+      src.temaPorDefecto === 'oscuro' || (src.temaPorDefecto === undefined && estilo === 'urbano')
+        ? 'oscuro'
+        : 'claro',
+    permitirCambioTema:
+      src.permitirCambioTema !== undefined ? Boolean(src.permitirCambioTema) : true,
+    bilingue:
+      src.bilingue !== undefined ? Boolean(src.bilingue) : true,
+    mostrarBuscador: src.mostrarBuscador !== undefined ? Boolean(src.mostrarBuscador) : true,
+    colorPrimario: /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/.test(String(src.colorPrimario || '').trim())
+      ? String(src.colorPrimario).trim().toUpperCase()
+      : '#EA580C',
+    logoUrl: String(src.logoUrl || '').trim(),
+    bannerUrl: String(src.bannerUrl || '').trim(),
+    carritoActivo,
+    modoOperacion: carritoActivo ? 'whatsapp' : 'solo_carta',
+    habilitarDomicilio:
+      src.habilitarDomicilio !== undefined ? Boolean(src.habilitarDomicilio) : true,
+    habilitarRecoger:
+      src.habilitarRecoger !== undefined ? Boolean(src.habilitarRecoger) : true,
+    habilitarEnLocal:
+      src.habilitarEnLocal !== undefined ? Boolean(src.habilitarEnLocal) : true,
+    habilitarFechaHoraSugerida: Boolean(src.habilitarFechaHoraSugerida),
+    textoBotonWhatsapp: String(src.textoBotonWhatsapp || '').trim(),
+    tituloCartaPdf: String(src.tituloCartaPdf || '').trim(),
+    moneda: 'COP',
+    pagos: {
+      aceptaEfectivo: pagosSrc.aceptaEfectivo !== undefined ? Boolean(pagosSrc.aceptaEfectivo) : true,
+      aceptaTransferencia:
+        pagosSrc.aceptaTransferencia !== undefined ? Boolean(pagosSrc.aceptaTransferencia) : true,
+      llaveBreB: String(pagosSrc.llaveBreB || '').trim(),
+      etiquetaLlave:
+        String(pagosSrc.etiquetaLlave || 'Llave Bre-B / Nequi / Daviplata').trim() ||
+        'Llave Bre-B / Nequi / Daviplata',
+      titularCuenta: String(pagosSrc.titularCuenta || '').trim(),
+    },
+    zonasDomicilio,
+    productos,
+  };
+}
+
 export function parseAppRoute() {
   if (typeof window === 'undefined') {
     return { view: 'landing', slug: '', productId: '' };
@@ -183,26 +281,27 @@ export function parseAppRoute() {
     .map((s) => s.trim().toLowerCase())
     .filter(Boolean);
 
-  // /master
   if (segments[0] === 'master') {
     return { view: 'master', slug: '', productId: '' };
   }
+  if (segments[0] === 'ingresar') {
+    return { view: 'ingresar', slug: '', productId: '' };
+  }
+  if (segments[0] === 'privacidad') {
+    return { view: 'privacidad', slug: '', productId: '' };
+  }
+  if (segments[0] === 'terminos') {
+    return { view: 'terminos', slug: '', productId: '' };
+  }
 
-  // Compatibilidad con /?c=<slug>(&qr=1|&admin=1|&carta=1)
   if (segments.length === 0) {
     const legacySlug = (params.get('c') || '').trim().toLowerCase();
     if (!legacySlug) {
       return { view: 'landing', slug: '', productId: '' };
     }
-    if (params.get('admin') === '1') {
-      return { view: 'admin', slug: legacySlug, productId: '' };
-    }
-    if (params.get('qr') === '1') {
-      return { view: 'qr', slug: legacySlug, productId: '' };
-    }
-    if (params.get('carta') === '1') {
-      return { view: 'carta', slug: legacySlug, productId: '' };
-    }
+    if (params.get('admin') === '1') return { view: 'admin', slug: legacySlug, productId: '' };
+    if (params.get('qr') === '1') return { view: 'qr', slug: legacySlug, productId: '' };
+    if (params.get('carta') === '1') return { view: 'carta', slug: legacySlug, productId: '' };
     return { view: 'catalog', slug: legacySlug, productId };
   }
 
@@ -222,16 +321,17 @@ export function buildPublicCatalogUrl(slug) {
 }
 
 /**
- * Construye el texto ordenado del pedido y la URL wa.me con indicativo 57 automático.
+ * Formatea la comanda final de WhatsApp tipo ticket de cocina / mostrador.
  */
 export function buildColombianOrderMessage({
   cliente,
   lines,
   customerName,
-  deliveryType, // 'domicilio' | 'recoger' | 'mesa'
+  deliveryType, // 'domicilio' | 'recoger' | 'mesa' | 'solicitud'
   selectedZone,
   address,
   tableNumber,
+  suggestedDateTime,
   paymentMethod, // 'transferencia' | 'efectivo'
   cashAmount,
   notes,
@@ -241,65 +341,72 @@ export function buildColombianOrderMessage({
     deliveryType === 'domicilio' && selectedZone ? Number(selectedZone.precio) || 0 : 0;
   const grandTotal = subtotal + deliveryCost;
 
-  const deliveryLabels = {
-    domicilio: '🛵 Domicilio',
-    recoger: '🛍️ Recoger en local ($0)',
-    mesa: '🍽️ Pedido en mesa',
+  const headerMap = {
+    domicilio: 'DOMICILIO',
+    recoger: 'RECOGER EN LOCAL',
+    mesa: 'EN LOCAL / MESA',
+    solicitud: 'SOLICITUD',
   };
+  const headerMode = headerMap[deliveryType] || 'SOLICITUD';
 
   const out = [
-    `Hola *${cliente.nombre}*, quiero continuar con este pedido:`,
-    '',
-    `👤 *Nombre:* ${(customerName || '').trim()}`,
-    `📍 *Entrega:* ${deliveryLabels[deliveryType] || deliveryType}`,
+    `*${headerMode}*`,
+    `${cliente.nombre}`,
+    '------------------------------',
+    `Cliente: ${(customerName || '').trim()}`,
   ];
 
   if (deliveryType === 'domicilio') {
     if (selectedZone) {
-      out.push(`🗺️ *Zona:* ${selectedZone.nombre} (${formatCOP(deliveryCost)})`);
+      out.push(`Zona: ${selectedZone.nombre} (${formatCOP(deliveryCost)})`);
     }
     if ((address || '').trim()) {
-      out.push(`🏠 *Dirección:* ${address.trim()}`);
+      out.push(`Dirección: ${address.trim()}`);
     }
   } else if (deliveryType === 'mesa' && (tableNumber || '').trim()) {
-    out.push(`🪑 *Mesa:* ${tableNumber.trim()}`);
+    out.push(`Mesa / Ubicación: ${tableNumber.trim()}`);
   }
 
-  out.push('');
-  out.push('*DETALLE DEL PEDIDO:*');
+  if ((suggestedDateTime || '').trim()) {
+    out.push(`Fecha/Hora sugerida: ${suggestedDateTime.trim()}`);
+  }
+
+  out.push('------------------------------');
 
   lines.forEach((line) => {
     const lineTotal = line.unitPrice * line.qty;
-    out.push(`• ${line.qty}x *${line.nombre}* — ${formatCOP(lineTotal)}`);
+    out.push(`*${line.qty}x ${line.nombre}* — ${formatCOP(lineTotal)}`);
     if (Array.isArray(line.selectedOptions) && line.selectedOptions.length > 0) {
       line.selectedOptions.forEach((opt) => {
         const extra = opt.precio > 0 ? ` (+${formatCOP(opt.precio)})` : '';
-        out.push(`   ↳ ${opt.grupo}: ${opt.nombre}${extra}`);
+        out.push(`  • ${opt.grupo}: ${opt.nombre}${extra}`);
       });
+    }
+    if ((line.itemNote || '').trim()) {
+      out.push(`  • Nota: ${line.itemNote.trim()}`);
     }
   });
 
   if ((notes || '').trim()) {
-    out.push('');
-    out.push(`📝 *Notas:* ${notes.trim()}`);
+    out.push('------------------------------');
+    out.push(`Observaciones: ${notes.trim()}`);
   }
 
-  out.push('');
-  out.push(`Subtotal productos: ${formatCOP(subtotal)}`);
+  out.push('------------------------------');
+  out.push(`Subtotal: ${formatCOP(subtotal)}`);
   if (deliveryType === 'domicilio') {
-    out.push(`Domicilio (${selectedZone?.nombre || 'Por confirmar'}): ${formatCOP(deliveryCost)}`);
+    out.push(`Domicilio: ${formatCOP(deliveryCost)}`);
   }
-  out.push(`💰 *TOTAL ESTIMADO: ${formatCOP(grandTotal)} COP*`);
+  out.push(`*TOTAL: ${formatCOP(grandTotal)} COP*`);
 
-  out.push('');
   if (paymentMethod === 'transferencia') {
-    const etiqueta = cliente.pagos?.etiquetaLlave || 'Transferencia Bre-B / Nequi';
-    out.push(`💳 *Pago:* ${etiqueta} (enviaré comprobante en este chat)`);
-  } else {
+    const etiqueta = cliente.pagos?.etiquetaLlave || 'Bre-B / Nequi';
+    out.push(`Pago: ${etiqueta} (envío comprobante en el chat)`);
+  } else if (paymentMethod === 'efectivo') {
     const cambioTxt = (cashAmount || '').trim()
-      ? ` (pago con ${cashAmount.trim()})`
+      ? ` — paga con ${cashAmount.trim()}`
       : '';
-    out.push(`💵 *Pago:* Efectivo${cambioTxt}`);
+    out.push(`Pago: Efectivo${cambioTxt}`);
   }
 
   const text = out.join('\n');

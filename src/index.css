@@ -9,17 +9,17 @@
   --radius-chip: 999px;
   --surface-bg: #ffffff;
   --surface-card: #ffffff;
-  --surface-muted: #f6f6f6;
+  --surface-muted: #f5f5f5;
   --surface-border: #e5e5e5;
   --text-main: #111111;
   --text-muted: #525252;
 }
 
-/* Modo claro: blanco real */
+/* Modo claro: blanco limpio de alto contraste */
 [data-tema="claro"] {
   --surface-bg: #ffffff;
   --surface-card: #ffffff;
-  --surface-muted: #f6f6f6;
+  --surface-muted: #f5f5f5;
   --surface-border: #e5e5e5;
   --text-main: #111111;
   --text-muted: #525252;
@@ -28,31 +28,29 @@
 /* Editorial claro: papel cálido */
 [data-tema="claro"][data-estilo="editorial"] {
   --surface-bg: #f8f5f0;
-  --surface-card: #fcfaf6;
+  --surface-card: #fdfbf7;
   --surface-muted: #f0ebe2;
   --surface-border: #e2dacb;
-  --text-main: #241c14;
-  --text-muted: #6b5d4d;
+  --text-main: #221a13;
+  --text-muted: #665848;
 }
 
-/* Modo oscuro: negro carbón neutro */
+/* Modo oscuro auditado: carbón neutro (#111111 fondo, #1A1A1A tarjetas, #2A2A2A bordes) */
 [data-tema="oscuro"] {
-  --surface-bg: #0f0f0f;
-  --surface-card: #181818;
-  --surface-muted: #1f1f1f;
-  --surface-border: #262626;
+  --surface-bg: #111111;
+  --surface-card: #1a1a1a;
+  --surface-muted: #222222;
+  --surface-border: #2c2c2c;
   --text-main: #f5f5f5;
-  --text-muted: #a3a3a3;
+  --text-muted: #a8a8a8;
 }
 
-/* Estilos: forma y tipografía diferenciadas */
 [data-estilo="claro"] { --radius: 14px; --radius-chip: 999px; }
-[data-estilo="urbano"] { --radius: 4px; --radius-chip: 4px; }
-[data-estilo="editorial"] { --radius: 8px; --radius-chip: 999px; }
+[data-estilo="urbano"] { --radius: 6px; --radius-chip: 6px; }
+[data-estilo="editorial"] { --radius: 10px; --radius-chip: 999px; }
 
 [data-estilo="urbano"] .h-display {
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.01em;
   font-weight: 800;
 }
 [data-estilo="editorial"] .h-display {
@@ -74,21 +72,53 @@ body {
 
 .theme-bg { background-color: var(--surface-bg); color: var(--text-main); }
 .theme-card { background-color: var(--surface-card); color: var(--text-main); border-color: var(--surface-border); }
-.theme-muted { background-color: var(--surface-muted); }
+.theme-muted { background-color: var(--surface-muted); color: var(--text-main); }
 .theme-border { border-color: var(--surface-border); }
 .theme-text-muted { color: var(--text-muted); }
+
+/* Alertas adaptadas a modo claro y modo oscuro sin cajas chillonas */
+.theme-alert-warn {
+  background-color: #fef3c7;
+  color: #78350f;
+  border-color: #f59e0b;
+}
+[data-tema="oscuro"] .theme-alert-warn {
+  background-color: #292012;
+  color: #fde68a;
+  border-color: #92400e;
+}
+
+.theme-alert-error {
+  background-color: #ffe4e6;
+  color: #881337;
+  border-color: #fb7185;
+}
+[data-tema="oscuro"] .theme-alert-error {
+  background-color: #2b1419;
+  color: #fecdd3;
+  border-color: #9f1239;
+}
 
 .r-card { border-radius: var(--radius); }
 .r-chip { border-radius: var(--radius-chip); }
 
 .bg-brand { background-color: var(--brand-primary); color: var(--brand-contrast); }
 .bg-brand-soft { background-color: rgb(var(--brand-primary-rgb) / 0.14); }
+[data-tema="oscuro"] .bg-brand-soft { background-color: rgb(var(--brand-primary-rgb) / 0.22); }
+
 .text-brand { color: var(--brand-primary); }
 .border-brand { border-color: var(--brand-primary); }
 
-/* En oscuro, aclarar el texto de marca para mantener contraste */
 [data-tema="oscuro"] .text-brand {
-  color: color-mix(in srgb, var(--brand-primary) 60%, #ffffff);
+  color: color-mix(in srgb, var(--brand-primary) 65%, #ffffff);
+}
+
+/* Precios siempre con máximo contraste en modo oscuro */
+.price-text {
+  color: var(--text-main);
+}
+[data-tema="oscuro"] .price-text {
+  color: #ffffff;
 }
 
 .tap-target { min-height: 48px; }
@@ -97,25 +127,49 @@ body {
 .no-scrollbar::-webkit-scrollbar { display: none; }
 .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
 
+/* Reglas estrictas de impresión Carta / Letter sin encabezados ni pies del navegador */
 @media print {
-  @page { size: letter portrait; margin: 11mm; }
+  @page {
+    size: letter portrait;
+    margin: 0;
+  }
 
-  html, body {
+  html,
+  body {
     background: #ffffff !important;
     color: #000000 !important;
-    font-size: 11pt !important;
+    margin: 0 !important;
+    padding: 0 !important;
     -webkit-print-color-adjust: exact !important;
     print-color-adjust: exact !important;
   }
 
-  .no-print { display: none !important; }
+  .no-print {
+    display: none !important;
+  }
 
   .print-sheet {
     box-shadow: none !important;
+    border: none !important;
+    border-radius: 0 !important;
     margin: 0 !important;
     width: 100% !important;
     max-width: 100% !important;
   }
 
-  .print-avoid-break { break-inside: avoid; page-break-inside: avoid; }
+  .print-page-pad {
+    padding: 11mm 12mm !important;
+  }
+
+  .print-keep-heading {
+    break-after: avoid !important;
+    page-break-after: avoid !important;
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
+
+  .print-avoid-break {
+    break-inside: avoid !important;
+    page-break-inside: avoid !important;
+  }
 }

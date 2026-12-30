@@ -294,7 +294,58 @@ export function sanitizeClientConfig(rawConfig, slug, fallbackBase = {}) {
   const estilo = ['urbano', 'claro', 'editorial'].includes(rawEstilo) ? rawEstilo : 'claro';
 
   const rawModo = String(src.modoOperacion || base.modoOperacion || 'whatsapp').toLowerCase();
-  const modoOperacion = ['solo_carta', 'whatsapp'].includes(rawModo) ? rawModo : 'whatsapp';
+  const carritoActivo =
+    src.carritoActivo !== undefined
+      ? Boolean(src.carritoActivo)
+      : base.carritoActivo !== undefined
+      ? Boolean(base.carritoActivo)
+      : rawModo !== 'solo_carta';
+  const modoOperacion = carritoActivo ? 'whatsapp' : 'solo_carta';
+
+  const pedidosPausados =
+    src.pedidosPausados !== undefined
+      ? Boolean(src.pedidosPausados)
+      : src.pausarPedidosHoy !== undefined
+      ? Boolean(src.pausarPedidosHoy)
+      : Boolean(base.pedidosPausados ?? base.pausarPedidosHoy ?? false);
+
+  const habilitarDomicilio =
+    src.habilitarDomicilio !== undefined
+      ? Boolean(src.habilitarDomicilio)
+      : base.habilitarDomicilio !== undefined
+      ? Boolean(base.habilitarDomicilio)
+      : true;
+
+  const habilitarRecoger =
+    src.habilitarRecoger !== undefined
+      ? Boolean(src.habilitarRecoger)
+      : base.habilitarRecoger !== undefined
+      ? Boolean(base.habilitarRecoger)
+      : true;
+
+  const habilitarEnLocal =
+    src.habilitarEnLocal !== undefined
+      ? Boolean(src.habilitarEnLocal)
+      : base.habilitarEnLocal !== undefined
+      ? Boolean(base.habilitarEnLocal)
+      : true;
+
+  const habilitarFechaHoraSugerida =
+    src.habilitarFechaHoraSugerida !== undefined
+      ? Boolean(src.habilitarFechaHoraSugerida)
+      : base.habilitarFechaHoraSugerida !== undefined
+      ? Boolean(base.habilitarFechaHoraSugerida)
+      : false;
+
+  const textoBotonWhatsapp = String(
+    src.textoBotonWhatsapp ?? base.textoBotonWhatsapp ?? ''
+  )
+    .trim()
+    .slice(0, 80);
+
+  const tituloCartaPdf = String(src.tituloCartaPdf ?? base.tituloCartaPdf ?? '')
+    .trim()
+    .slice(0, 80);
 
   const rawTema = String(
     src.temaPorDefecto ?? base.temaPorDefecto ?? (estilo === 'urbano' ? 'oscuro' : 'claro')
@@ -446,7 +497,8 @@ export function sanitizeClientConfig(rawConfig, slug, fallbackBase = {}) {
       .slice(0, 100),
     horaApertura: String(src.horaApertura ?? base.horaApertura ?? '').trim().slice(0, 5),
     horaCierre: String(src.horaCierre ?? base.horaCierre ?? '').trim().slice(0, 5),
-    pausarPedidosHoy: Boolean(src.pausarPedidosHoy),
+    pausarPedidosHoy: pedidosPausados,
+    pedidosPausados,
     mensajePausa:
       String(
         src.mensajePausa ??
@@ -466,6 +518,13 @@ export function sanitizeClientConfig(rawConfig, slug, fallbackBase = {}) {
     logoUrl: String(src.logoUrl ?? base.logoUrl ?? '').trim().slice(0, 500),
     bannerUrl: String(src.bannerUrl ?? base.bannerUrl ?? '').trim().slice(0, 500),
     modoOperacion,
+    carritoActivo,
+    habilitarDomicilio,
+    habilitarRecoger,
+    habilitarEnLocal,
+    habilitarFechaHoraSugerida,
+    textoBotonWhatsapp,
+    tituloCartaPdf,
     moneda: 'COP',
     pagos,
     zonasDomicilio,

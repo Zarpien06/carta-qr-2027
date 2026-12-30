@@ -8,6 +8,7 @@ import {
   LogOut,
   Plus,
   Power,
+  QrCode,
   RefreshCw,
   ShieldCheck,
   Trash2,
@@ -25,7 +26,7 @@ export function MasterPanelView({ onNavigate }) {
   const [auditLogs, setAuditLogs] = useState([]);
   const [actionMessage, setActionMessage] = useState(null);
 
-  // Formulario nuevo cliente
+  // Formulario nuevo comercio multi-tipo
   const [newSlug, setNewSlug] = useState('');
   const [newNombre, setNewNombre] = useState('');
   const [newPin, setNewPin] = useState('202700');
@@ -34,12 +35,13 @@ export function MasterPanelView({ onNavigate }) {
   const [newLayout, setNewLayout] = useState('tarjetas');
   const [newEstilo, setNewEstilo] = useState('claro');
   const [newTemaPorDefecto, setNewTemaPorDefecto] = useState('claro');
-  const [newPermitirCambioTema, setNewPermitirCambioTema] = useState(true);
-  const [newBilingue, setNewBilingue] = useState(false);
-  const [newMostrarBuscador, setNewMostrarBuscador] = useState(true);
+  const [newCarritoActivo, setNewCarritoActivo] = useState(true);
+  const [newFechaHora, setNewFechaHora] = useState(false);
+  const [newBilingue, setNewBilingue] = useState(true);
+  const [newTextoWa, setNewTextoWa] = useState('');
+  const [newTituloPdf, setNewTituloPdf] = useState('');
   const [isCreating, setIsCreating] = useState(false);
 
-  // Modal inline para restablecer PIN
   const [resetTargetSlug, setResetTargetSlug] = useState('');
   const [resetPinValue, setResetPinValue] = useState('');
 
@@ -63,7 +65,7 @@ export function MasterPanelView({ onNavigate }) {
         setAuditLogs(data.auditLogs || []);
       }
     } catch {
-      setActionMessage({ type: 'error', text: 'Error al consultar D1 desde /api/master.' });
+      setActionMessage({ type: 'error', text: 'Error al consultar comercios.' });
     } finally {
       setIsChecking(false);
     }
@@ -94,7 +96,7 @@ export function MasterPanelView({ onNavigate }) {
         setAuthError(data?.error || 'Clave maestra incorrecta.');
         return;
       }
-      setMasterKeyInput(''); // Nunca se persiste en localStorage ni en URL
+      setMasterKeyInput('');
       await fetchMasterData();
     } catch {
       setAuthError('Error de conexión.');
@@ -129,6 +131,7 @@ export function MasterPanelView({ onNavigate }) {
           whatsapp: newWhatsapp,
           layout: newLayout,
           estilo: newEstilo,
+          modoOperacion: newCarritoActivo ? 'whatsapp' : 'solo_carta',
         }),
       });
       const data = await res.json();
@@ -137,7 +140,6 @@ export function MasterPanelView({ onNavigate }) {
         return;
       }
 
-      // Guardar preferencias iniciales de tienda en config_json con la sesión master activa
       try {
         const menuRes = await fetch(`/api/menu?c=${encodeURIComponent(data.slug)}&admin=1`, {
           credentials: 'same-origin',
@@ -153,21 +155,28 @@ export function MasterPanelView({ onNavigate }) {
               data: {
                 ...menuJson.data,
                 temaPorDefecto: newTemaPorDefecto,
-                permitirCambioTema: newPermitirCambioTema,
+                permitirCambioTema: true,
                 bilingue: newBilingue,
-                mostrarBuscador: newMostrarBuscador,
+                mostrarBuscador: true,
+                carritoActivo: newCarritoActivo,
+                modoOperacion: newCarritoActivo ? 'whatsapp' : 'solo_carta',
+                habilitarFechaHoraSugerida: newFechaHora,
+                textoBotonWhatsapp: newTextoWa,
+                tituloCartaPdf: newTituloPdf,
               },
             }),
           });
         }
       } catch {
-        // Ignorar si no requiere ajuste adicional
+        // Ignorar ajuste secundario
       }
 
       setNewSlug('');
       setNewNombre('');
       setNewWhatsapp('');
-      setActionMessage({ type: 'success', text: `Cliente "${data.slug}" creado en D1.` });
+      setNewTextoWa('');
+      setNewTituloPdf('');
+      setActionMessage({ type: 'success', text: `Comercio "${data.slug}" creado.` });
       await fetchMasterData();
     } finally {
       setIsCreating(false);
@@ -186,7 +195,7 @@ export function MasterPanelView({ onNavigate }) {
     if (res.ok && data?.ok) {
       setActionMessage({
         type: 'success',
-        text: `Estado de "${slug}" actualizado a ${nextActivo === 1 ? 'ACTIVO' : 'PAUSADO'}.`,
+        text: `Estado de "${slug}" cambiado a ${nextActivo === 1 ? 'ACTIVO' : 'PAUSADO'}.`,
       });
       await fetchMasterData();
     }
@@ -210,7 +219,7 @@ export function MasterPanelView({ onNavigate }) {
     if (res.ok && data?.ok) {
       setResetTargetSlug('');
       setResetPinValue('');
-      setActionMessage({ type: 'success', text: `PIN de "${slug}" restablecido con éxito.` });
+      setActionMessage({ type: 'success', text: `PIN de "${slug}" restablecido.` });
       await fetchMasterData();
     } else {
       setActionMessage({ type: 'error', text: data?.error || 'Error restableciendo PIN.' });
@@ -230,14 +239,14 @@ export function MasterPanelView({ onNavigate }) {
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `d1-backup-${slug}.json`;
+      a.download = `backup-${slug}.json`;
       a.click();
       URL.revokeObjectURL(url);
     }
   };
 
   const handleDeleteClient = async (slug) => {
-    if (!window.confirm(`¿Eliminar definitivamente el negocio "${slug}" de D1?`)) return;
+    if (!window.confirm(`¿Eliminar definitivamente el negocio "${slug}"?`)) return;
     const res = await fetch('/api/master', {
       method: 'POST',
       credentials: 'same-origin',
@@ -252,7 +261,7 @@ export function MasterPanelView({ onNavigate }) {
 
   if (isChecking && !isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#0F0F0F] text-white flex items-center justify-center">
+      <div className="min-h-screen bg-[#111111] text-white flex items-center justify-center">
         <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
       </div>
     );
@@ -260,21 +269,24 @@ export function MasterPanelView({ onNavigate }) {
 
   if (!isAuthenticated) {
     return (
-      <div className="min-h-screen bg-[#0F0F0F] text-white flex items-center justify-center p-4">
-        <div className="w-full max-w-sm rounded-3xl bg-[#181818] border border-[#262626] p-6 space-y-5">
+      <div className="min-h-screen bg-[#111111] text-white flex items-center justify-center p-4">
+        <div className="w-full max-w-sm rounded-2xl bg-[#1A1A1A] border border-[#2C2C2C] p-6 space-y-5">
           <div className="text-center space-y-1.5">
-            <div className="w-14 h-14 mx-auto rounded-2xl bg-orange-500/15 text-orange-400 flex items-center justify-center">
-              <ShieldCheck className="w-7 h-7" />
+            <div className="w-12 h-12 mx-auto rounded-xl bg-orange-500/15 text-orange-400 flex items-center justify-center">
+              <ShieldCheck className="w-6 h-6" />
             </div>
             <h1 className="text-xl font-extrabold">Panel Maestro · CartaQR</h1>
             <p className="text-sm text-neutral-400">
-              Acceso restringido para administración de tiendas.
+              Acceso exclusivo para gestión de comercios.
             </p>
           </div>
 
           <form onSubmit={handleMasterLogin} className="space-y-4">
             <div>
-              <label htmlFor="master-key" className="block text-xs font-bold uppercase text-neutral-300 mb-1.5">
+              <label
+                htmlFor="master-key"
+                className="block text-xs font-bold uppercase text-neutral-300 mb-1.5"
+              >
                 Clave Maestra
               </label>
               <input
@@ -288,17 +300,15 @@ export function MasterPanelView({ onNavigate }) {
                   if (authError) setAuthError('');
                 }}
                 placeholder="••••••••••••••••"
-                className="tap-target w-full px-4 py-3 rounded-xl text-base font-bold bg-[#0F0F0F] border border-[#333333] focus:outline-none focus:border-orange-500"
+                className="h-12 w-full px-4 rounded-xl text-base font-bold bg-[#111111] border border-[#333333] focus:outline-none focus:border-orange-500"
               />
-              {authError && (
-                <p className="mt-2 text-xs font-bold text-rose-400">{authError}</p>
-              )}
+              {authError && <p className="mt-2 text-xs font-bold text-rose-400">{authError}</p>}
             </div>
 
             <button
               type="submit"
               disabled={isSubmittingAuth}
-              className="tap-target w-full py-3.5 rounded-xl text-base font-extrabold bg-orange-600 hover:bg-orange-500 text-white disabled:opacity-50 cursor-pointer"
+              className="h-12 w-full rounded-xl text-base font-extrabold bg-[#EA580C] hover:bg-[#D94E07] text-white disabled:opacity-50 cursor-pointer"
             >
               {isSubmittingAuth ? 'Validando...' : 'Desbloquear Panel Maestro'}
             </button>
@@ -307,7 +317,7 @@ export function MasterPanelView({ onNavigate }) {
           <button
             type="button"
             onClick={() => onNavigate('/')}
-            className="tap-target w-full inline-flex items-center justify-center gap-2 text-sm font-bold text-slate-400 hover:text-white cursor-pointer"
+            className="h-11 w-full inline-flex items-center justify-center gap-2 text-sm font-bold text-neutral-400 hover:text-white cursor-pointer"
           >
             <ArrowLeft className="w-4 h-4" />
             <span>Volver al inicio</span>
@@ -318,14 +328,14 @@ export function MasterPanelView({ onNavigate }) {
   }
 
   return (
-    <div className="min-h-screen bg-[#0F0F0F] text-neutral-100 pb-14">
-      <header className="border-b border-[#262626] bg-[#181818] px-4 py-4">
-        <div className="max-w-5xl mx-auto flex items-center justify-between gap-3">
+    <div className="min-h-screen bg-[#111111] text-neutral-100 pb-14 overflow-x-hidden">
+      <header className="border-b border-[#262626] bg-[#1A1A1A] px-4 py-4">
+        <div className="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="tap-target w-11 h-11 rounded-xl bg-[#262626] flex items-center justify-center cursor-pointer"
+              className="w-10 h-10 rounded-xl bg-[#262626] flex items-center justify-center cursor-pointer"
             >
               <ArrowLeft className="w-5 h-5" />
             </button>
@@ -334,7 +344,7 @@ export function MasterPanelView({ onNavigate }) {
                 Panel Maestro ({clients.length} tiendas)
               </h1>
               <p className="text-xs text-neutral-400">
-                Control de altas, suspensión, restablecimiento de PIN y respaldos
+                Altas multi-negocio, suspensión, restablecimiento de PIN y respaldos
               </p>
             </div>
           </div>
@@ -343,7 +353,7 @@ export function MasterPanelView({ onNavigate }) {
             <button
               type="button"
               onClick={fetchMasterData}
-              className="tap-target px-3 py-2 rounded-xl bg-[#262626] hover:bg-[#333333] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-10 px-3.5 rounded-xl bg-[#262626] hover:bg-[#333333] text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <RefreshCw className="w-4 h-4" />
               <span>Actualizar</span>
@@ -351,7 +361,7 @@ export function MasterPanelView({ onNavigate }) {
             <button
               type="button"
               onClick={handleLogout}
-              className="tap-target px-3 py-2 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-200 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-10 px-3.5 rounded-xl bg-rose-950/70 hover:bg-rose-900 text-rose-200 text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer"
             >
               <LogOut className="w-4 h-4" />
               <span>Salir</span>
@@ -360,10 +370,10 @@ export function MasterPanelView({ onNavigate }) {
         </div>
       </header>
 
-      <main className="max-w-5xl mx-auto px-4 pt-6 space-y-8">
+      <main className="max-w-6xl mx-auto px-4 pt-6 space-y-8">
         {actionMessage && (
           <div
-            className={`p-4 rounded-2xl border text-sm font-bold ${
+            className={`p-4 rounded-xl border text-sm font-bold ${
               actionMessage.type === 'success'
                 ? 'bg-emerald-950/60 text-emerald-200 border-emerald-700'
                 : 'bg-rose-950/60 text-rose-200 border-rose-700'
@@ -373,14 +383,14 @@ export function MasterPanelView({ onNavigate }) {
           </div>
         )}
 
-        {/* Alta rápida de nuevo cliente */}
-        <section className="rounded-2xl bg-[#181818] border border-[#262626] p-5 space-y-4">
+        {/* Alta rápida responsiva */}
+        <section className="rounded-2xl bg-[#1A1A1A] border border-[#2C2C2C] p-5 space-y-4">
           <h2 className="text-lg font-extrabold flex items-center gap-2">
             <Plus className="w-5 h-5 text-orange-400" />
-            <span>Crear nuevo comercio</span>
+            <span>Crear nuevo comercio (10 tipos de negocio)</span>
           </h2>
 
-          <form onSubmit={handleCreateClient} className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <form onSubmit={handleCreateClient} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
             <input
               type="text"
               required
@@ -388,8 +398,8 @@ export function MasterPanelView({ onNavigate }) {
               onChange={(e) =>
                 setNewSlug(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, ''))
               }
-              placeholder="slug (ej. asadero-don-pepe)"
-              className="tap-target px-3.5 py-2.5 rounded-xl text-base bg-[#0F0F0F] border border-[#333333]"
+              placeholder="slug (ej. barberia-norte)"
+              className="h-11 px-3.5 rounded-xl text-sm bg-[#111111] border border-[#333333]"
             />
             <input
               type="text"
@@ -397,7 +407,7 @@ export function MasterPanelView({ onNavigate }) {
               value={newNombre}
               onChange={(e) => setNewNombre(e.target.value)}
               placeholder="Nombre del negocio"
-              className="tap-target px-3.5 py-2.5 rounded-xl text-base bg-[#0F0F0F] border border-[#333333]"
+              className="h-11 px-3.5 rounded-xl text-sm bg-[#111111] border border-[#333333]"
             />
             <input
               type="text"
@@ -405,28 +415,43 @@ export function MasterPanelView({ onNavigate }) {
               required
               value={newPin}
               onChange={(e) => setNewPin(e.target.value.replace(/[^\d]/g, ''))}
-              placeholder="PIN 6 dígitos (ej. 202700)"
-              className="tap-target px-3.5 py-2.5 rounded-xl text-base bg-[#0F0F0F] border border-[#333333]"
-            />
-            <input
-              type="text"
-              value={newCiudad}
-              onChange={(e) => setNewCiudad(e.target.value)}
-              placeholder="Ciudad"
-              className="tap-target px-3.5 py-2.5 rounded-xl text-base bg-[#0F0F0F] border border-[#333333]"
+              placeholder="PIN 6 dígitos"
+              className="h-11 px-3.5 rounded-xl text-sm bg-[#111111] border border-[#333333]"
             />
             <input
               type="tel"
               value={newWhatsapp}
               onChange={(e) => setNewWhatsapp(e.target.value.replace(/[^\d]/g, ''))}
               placeholder="WhatsApp (ej. 3001234567)"
-              className="tap-target px-3.5 py-2.5 rounded-xl text-base bg-[#0F0F0F] border border-[#333333]"
+              className="h-11 px-3.5 rounded-xl text-sm bg-[#111111] border border-[#333333]"
+            />
+
+            <input
+              type="text"
+              value={newCiudad}
+              onChange={(e) => setNewCiudad(e.target.value)}
+              placeholder="Ciudad"
+              className="h-11 px-3.5 rounded-xl text-sm bg-[#111111] border border-[#333333]"
+            />
+            <input
+              type="text"
+              value={newTextoWa}
+              onChange={(e) => setNewTextoWa(e.target.value)}
+              placeholder="Botón WA (ej. Solicitar cita)"
+              className="h-11 px-3.5 rounded-xl text-sm bg-[#111111] border border-[#333333]"
+            />
+            <input
+              type="text"
+              value={newTituloPdf}
+              onChange={(e) => setNewTituloPdf(e.target.value)}
+              placeholder="Título PDF (ej. Tarifario 2027)"
+              className="h-11 px-3.5 rounded-xl text-sm bg-[#111111] border border-[#333333]"
             />
             <div className="grid grid-cols-2 gap-2">
               <select
                 value={newLayout}
                 onChange={(e) => setNewLayout(e.target.value)}
-                className="tap-target px-3 py-2.5 rounded-xl text-sm font-bold bg-[#0F0F0F] border border-[#333333]"
+                className="h-11 px-2.5 rounded-xl text-xs font-bold bg-[#111111] border border-[#333333]"
               >
                 <option value="tarjetas">Tarjetas</option>
                 <option value="lista">Lista</option>
@@ -434,7 +459,7 @@ export function MasterPanelView({ onNavigate }) {
               <select
                 value={newEstilo}
                 onChange={(e) => setNewEstilo(e.target.value)}
-                className="tap-target px-3 py-2.5 rounded-xl text-sm font-bold bg-[#0F0F0F] border border-[#333333]"
+                className="h-11 px-2.5 rounded-xl text-xs font-bold bg-[#111111] border border-[#333333]"
               >
                 <option value="claro">Claro</option>
                 <option value="urbano">Urbano</option>
@@ -442,75 +467,75 @@ export function MasterPanelView({ onNavigate }) {
               </select>
             </div>
 
-            <div className="sm:col-span-3 grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
+            <div className="sm:col-span-2 lg:col-span-4 grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1">
               <select
                 value={newTemaPorDefecto}
                 onChange={(e) => setNewTemaPorDefecto(e.target.value)}
-                className="h-11 px-3 rounded-xl text-xs font-bold bg-[#0F0F0F] border border-[#333333]"
+                className="h-10 px-3 rounded-xl text-xs font-bold bg-[#111111] border border-[#333333]"
               >
-                <option value="claro">Tema inicial: Claro</option>
-                <option value="oscuro">Tema inicial: Oscuro</option>
+                <option value="claro">Tema: Claro</option>
+                <option value="oscuro">Tema: Oscuro</option>
               </select>
 
               <button
                 type="button"
-                onClick={() => setNewPermitirCambioTema((v) => !v)}
-                className={`h-11 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
-                  newPermitirCambioTema
+                onClick={() => setNewCarritoActivo((v) => !v)}
+                className={`h-10 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
+                  newCarritoActivo
                     ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
-                    : 'bg-[#0F0F0F] text-neutral-400 border-[#333333]'
+                    : 'bg-[#111111] text-neutral-400 border-[#333333]'
                 }`}
               >
-                Toggle tema: {newPermitirCambioTema ? 'Sí' : 'No'}
+                Carrito: {newCarritoActivo ? 'Activo' : 'Solo precios'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setNewFechaHora((v) => !v)}
+                className={`h-10 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
+                  newFechaHora
+                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
+                    : 'bg-[#111111] text-neutral-400 border-[#333333]'
+                }`}
+              >
+                Campo cita/hora: {newFechaHora ? 'Sí' : 'No'}
               </button>
 
               <button
                 type="button"
                 onClick={() => setNewBilingue((v) => !v)}
-                className={`h-11 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
+                className={`h-10 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
                   newBilingue
                     ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
-                    : 'bg-[#0F0F0F] text-neutral-400 border-[#333333]'
+                    : 'bg-[#111111] text-neutral-400 border-[#333333]'
                 }`}
               >
-                Idioma ES/EN: {newBilingue ? 'Sí' : 'No'}
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setNewMostrarBuscador((v) => !v)}
-                className={`h-11 px-3 rounded-xl text-xs font-bold border cursor-pointer ${
-                  newMostrarBuscador
-                    ? 'bg-emerald-950/60 text-emerald-300 border-emerald-700'
-                    : 'bg-[#0F0F0F] text-neutral-400 border-[#333333]'
-                }`}
-              >
-                Buscador: {newMostrarBuscador ? 'Sí' : 'No'}
+                Auto ES/EN: {newBilingue ? 'Sí' : 'No'}
               </button>
             </div>
 
             <button
               type="submit"
               disabled={isCreating}
-              className="tap-target sm:col-span-3 py-3 rounded-xl text-base font-extrabold bg-orange-600 hover:bg-orange-500 text-white cursor-pointer"
+              className="h-11 sm:col-span-2 lg:col-span-4 rounded-xl text-sm font-extrabold bg-[#EA580C] hover:bg-[#D94E07] text-white cursor-pointer"
             >
-              {isCreating ? 'Creando...' : 'Crear Comercio'}
+              {isCreating ? 'Creando comercio...' : 'Crear Comercio'}
             </button>
           </form>
         </section>
 
-        {/* Lista de clientes con Kill-Switch, Reset PIN y Exportación */}
+        {/* Tabla / Tarjetas responsivas de comercios */}
         <section className="space-y-3">
           <h2 className="text-lg font-extrabold">Comercios registrados</h2>
-          <div className="space-y-3">
+          <div className="space-y-2.5">
             {clients.map((c) => (
               <div
                 key={c.slug}
-                className="rounded-2xl bg-[#181818] border border-[#262626] p-4 sm:p-5 space-y-3"
+                className="rounded-2xl bg-[#1A1A1A] border border-[#2C2C2C] p-4 space-y-3"
               >
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <div className="flex items-center gap-2">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
                       <span
                         className={`px-2.5 py-0.5 rounded-full text-xs font-extrabold ${
                           c.activo === 1
@@ -518,23 +543,25 @@ export function MasterPanelView({ onNavigate }) {
                             : 'bg-rose-500/20 text-rose-300'
                         }`}
                       >
-                        {c.activo === 1 ? '● Activo' : '⏸ Pausado (Kill-Switch)'}
+                        {c.activo === 1 ? 'Activo' : 'Suspendido'}
                       </span>
-                      <span className="text-xs font-mono text-slate-400">/{c.slug}</span>
-                      <span className="text-xs text-slate-500">v{c.version}</span>
+                      <span className="text-xs font-mono text-neutral-400">/{c.slug}</span>
+                      <span className="text-xs text-neutral-500">v{c.version}</span>
                     </div>
-                    <h3 className="text-lg font-extrabold mt-1">{c.nombre}</h3>
-                    <p className="text-xs text-slate-400">
-                      {c.totalProductos} productos · {c.layout}/{c.estilo} · {c.ciudad} ·{' '}
-                      Actualizado: {formatUpdatedAtCO(c.updated_at)}
+                    <h3 className="text-base sm:text-lg font-extrabold mt-0.5 truncate">
+                      {c.nombre}
+                    </h3>
+                    <p className="text-xs text-neutral-400">
+                      {c.totalProductos} ítems · {c.layout}/{c.estilo} · {c.ciudad} ·{' '}
+                      {formatUpdatedAtCO(c.updated_at)}
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5 shrink-0">
                     <button
                       type="button"
                       onClick={() => onNavigate(`/${c.slug}`)}
-                      className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-[#262626] hover:bg-[#333333] inline-flex items-center gap-1 cursor-pointer"
+                      className="h-9 px-3 rounded-lg text-xs font-extrabold bg-[#262626] hover:bg-[#333333] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <ExternalLink className="w-3.5 h-3.5" />
                       <span>Menú</span>
@@ -542,14 +569,22 @@ export function MasterPanelView({ onNavigate }) {
                     <button
                       type="button"
                       onClick={() => onNavigate(`/${c.slug}/carta`)}
-                      className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-[#262626] hover:bg-[#333333] cursor-pointer"
+                      className="h-9 px-3 rounded-lg text-xs font-extrabold bg-[#262626] hover:bg-[#333333] cursor-pointer"
                     >
                       Carta PDF
                     </button>
                     <button
                       type="button"
+                      onClick={() => onNavigate(`/${c.slug}/qr`)}
+                      className="h-9 px-2.5 rounded-lg text-xs font-extrabold bg-[#262626] hover:bg-[#333333] inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      <QrCode className="w-3.5 h-3.5" />
+                      <span>QR</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onNavigate(`/${c.slug}/admin`)}
-                      className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-[#262626] hover:bg-[#333333] cursor-pointer"
+                      className="h-9 px-3 rounded-lg text-xs font-extrabold bg-[#262626] hover:bg-[#333333] cursor-pointer"
                     >
                       Admin
                     </button>
@@ -557,7 +592,7 @@ export function MasterPanelView({ onNavigate }) {
                     <button
                       type="button"
                       onClick={() => handleToggleActive(c.slug, c.activo)}
-                      className={`tap-target px-3 py-2 rounded-xl text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer ${
+                      className={`h-9 px-3 rounded-lg text-xs font-extrabold inline-flex items-center gap-1 cursor-pointer ${
                         c.activo === 1
                           ? 'bg-amber-500/20 text-amber-300 border border-amber-500/40'
                           : 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/40'
@@ -573,7 +608,7 @@ export function MasterPanelView({ onNavigate }) {
                         setResetTargetSlug(resetTargetSlug === c.slug ? '' : c.slug);
                         setResetPinValue('');
                       }}
-                      className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-[#262626] hover:bg-[#333333] inline-flex items-center gap-1 cursor-pointer"
+                      className="h-9 px-3 rounded-lg text-xs font-extrabold bg-[#262626] hover:bg-[#333333] inline-flex items-center gap-1 cursor-pointer"
                     >
                       <KeyRound className="w-3.5 h-3.5" />
                       <span>PIN</span>
@@ -582,8 +617,8 @@ export function MasterPanelView({ onNavigate }) {
                     <button
                       type="button"
                       onClick={() => handleExportClientBackup(c.slug)}
-                      className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-[#262626] hover:bg-[#333333] inline-flex items-center gap-1 cursor-pointer"
-                      title="Exportar respaldo JSON sin hashes"
+                      className="h-9 px-3 rounded-lg text-xs font-extrabold bg-[#262626] hover:bg-[#333333] inline-flex items-center gap-1 cursor-pointer"
+                      title="Exportar respaldo JSON"
                     >
                       <Download className="w-3.5 h-3.5" />
                       <span>JSON</span>
@@ -592,7 +627,7 @@ export function MasterPanelView({ onNavigate }) {
                     <button
                       type="button"
                       onClick={() => handleDeleteClient(c.slug)}
-                      className="tap-target px-3 py-2 rounded-xl text-xs font-extrabold bg-rose-950/60 text-rose-300 hover:bg-rose-900 cursor-pointer"
+                      className="h-9 px-2.5 rounded-lg text-xs font-extrabold bg-rose-950/60 text-rose-300 hover:bg-rose-900 cursor-pointer"
                       title="Eliminar cliente"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -601,21 +636,21 @@ export function MasterPanelView({ onNavigate }) {
                 </div>
 
                 {resetTargetSlug === c.slug && (
-                  <div className="pt-3 border-t border-[#262626] flex flex-wrap items-center gap-2">
+                  <div className="pt-3 border-t border-[#2C2C2C] flex flex-wrap items-center gap-2">
                     <input
                       type="text"
                       inputMode="numeric"
                       value={resetPinValue}
                       onChange={(e) => setResetPinValue(e.target.value.replace(/[^\d]/g, ''))}
                       placeholder="Nuevo PIN (mín. 6 dígitos)"
-                      className="tap-target px-3.5 py-2 rounded-xl text-sm font-bold bg-[#0F0F0F] border border-[#333333]"
+                      className="h-10 px-3.5 rounded-xl text-sm font-bold bg-[#111111] border border-[#333333]"
                     />
                     <button
                       type="button"
                       onClick={() => handleConfirmResetPin(c.slug)}
-                      className="tap-target px-4 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 text-white cursor-pointer"
+                      className="h-10 px-4 rounded-xl text-xs font-extrabold bg-emerald-600 text-white cursor-pointer"
                     >
-                      Guardar nuevo PIN
+                      Guardar PIN
                     </button>
                   </div>
                 )}
@@ -624,11 +659,10 @@ export function MasterPanelView({ onNavigate }) {
           </div>
         </section>
 
-        {/* Bitácora de auditoría */}
         {auditLogs.length > 0 && (
-          <section className="rounded-2xl bg-[#181818] border border-[#262626] p-5 space-y-3">
-            <h2 className="text-base font-extrabold">Últimos eventos de seguridad (`audit_logs`)</h2>
-            <div className="space-y-1.5 text-xs text-slate-300 max-h-64 overflow-y-auto">
+          <section className="rounded-2xl bg-[#1A1A1A] border border-[#2C2C2C] p-5 space-y-3">
+            <h2 className="text-base font-extrabold">Registro de actividad</h2>
+            <div className="space-y-1.5 text-xs text-neutral-300 max-h-60 overflow-y-auto">
               {auditLogs.map((log) => (
                 <div
                   key={log.id}
@@ -639,7 +673,7 @@ export function MasterPanelView({ onNavigate }) {
                     {log.slug ? `/${log.slug} · ` : ''}
                     <strong>{log.action}</strong> {log.details ? `— ${log.details}` : ''}
                   </span>
-                  <span className="text-slate-500">{formatUpdatedAtCO(log.created_at)}</span>
+                  <span className="text-neutral-500">{formatUpdatedAtCO(log.created_at)}</span>
                 </div>
               ))}
             </div>

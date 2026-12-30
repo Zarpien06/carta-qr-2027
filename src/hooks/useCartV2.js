@@ -10,22 +10,32 @@ function loadCartLines(slug) {
     const raw = window.localStorage.getItem(getCartStorageKey(slug));
     if (!raw) return [];
     const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : [];
+    if (!Array.isArray(parsed)) return [];
+    return parsed
+      .filter((l) => l && typeof l === 'object' && l.productId && Number(l.qty) > 0)
+      .map((l) => ({
+        lineKey: String(l.lineKey || l.productId),
+        productId: String(l.productId),
+        nombre: String(l.nombre || ''),
+        basePrice: Number(l.basePrice) || 0,
+        optionsExtra: Number(l.optionsExtra) || 0,
+        unitPrice: Number(l.unitPrice) || 0,
+        qty: Math.max(1, Number(l.qty) || 1),
+        selectedOptions: Array.isArray(l.selectedOptions) ? l.selectedOptions : [],
+        itemNote: String(l.itemNote || ''),
+      }));
   } catch {
     return [];
   }
 }
 
-/**
- * Construye una firma única por producto + combinación exacta de opciones elegidas.
- * Dos productos iguales con distintas opciones quedan como líneas separadas.
- */
-export function buildLineSignature(productId, selectedOptions = []) {
+export function buildLineSignature(productId, selectedOptions = [], itemNote = '') {
   const normalizedOpts = [...selectedOptions]
     .map((o) => `${o.grupo}:${o.nombre}:${Number(o.precio) || 0}`)
     .sort()
     .join('|');
-  return `${productId}::${normalizedOpts}`;
+  const cleanNote = String(itemNote || '').trim().toLowerCase();
+  return `${productId}::${normalizedOpts}::${cleanNote}`;
 }
 
 export function useCartV2(slug) {
@@ -40,49 +50,55 @@ export function useCartV2(slug) {
     try {
       window.localStorage.setItem(getCartStorageKey(slug), JSON.stringify(lines));
     } catch {
-      // Ignorar si almacenamiento está lleno
+      // Ignorar si almacenamiento está restringido
     }
   }, [slug, lines]);
 
-  const addConfiguredProduct = useCallback((product, selectedOptions = [], qtyToAdd = 1) => {
-    if (!product || !product.disponible) return;
-    const optionsExtra = selectedOptions.reduce(
-      (sum, o) => sum + (Number(o.precio) || 0),
-      0
-    );
-    const basePrice = Number(product.precio) || 0;
-    const unitPrice = basePrice + optionsExtra;
-    const lineKey = buildLineSignature(product.id, selectedOptions);
+  const addConfiguredProduct = useCallback(
+    (product, selectedOptions = [], qtyToAdd = 1, itemNote = '') => {
+      if (!product || !product.disponible) return;
+      const optionsExtra = selectedOptions.reduce(
+        (sum, o) => sum + (Number(o.precio) || 0),
+        0
+      );
+      const basePrice = Number(product.precio) || 0;
+      const unitPrice = basePrice + optionsExtra;
+      const cleanNote = String(itemNote || '').trim().slice(0, 140);
+      const displayName = product.nombreOriginal || product.nombre;
+      const lineKey = buildLineSignature(product.id, selectedOptions, cleanNote);
 
-    setLines((prev) => {
-      const idx = prev.findIndex((l) => l.lineKey === lineKey);
-      if (idx >= 0) {
-        const copy = [...prev];
-        copy[idx] = {
-          ...copy[idx],
-          qty: copy[idx].qty + qtyToAdd,
-          basePrice,
-          unitPrice,
-          nombre: product.nombre,
-        };
-        return copy;
-      }
+      setLines((prev) => {
+        const idx = prev.findIndex((l) => l.lineKey === lineKey);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = {
+            ...copy[idx],
+            qty: copy[idx].qty + qtyToAdd,
+            basePrice,
+            unitPrice,
+            nombre: displayName,
+          };
+          return copy;
+        }
 
-      return [
-        ...prev,
-        {
-          lineKey,
-          productId: product.id,
-          nombre: product.nombre,
-          basePrice,
-          optionsExtra,
-          unitPrice,
-          qty: qtyToAdd,
-          selectedOptions,
-        },
-      ];
-    });
-  }, []);
+        return [
+          ...prev,
+          {
+            lineKey,
+            productId: product.id,
+            nombre: displayName,
+            basePrice,
+            optionsExtra,
+            unitPrice,
+            qty: qtyToAdd,
+            selectedOptions,
+            itemNote: cleanNote,
+          },
+        ];
+      });
+    },
+    []
+  );
 
   const incrementLine = useCallback((lineKey) => {
     setLines((prev) =>
@@ -106,9 +122,6 @@ export function useCartV2(slug) {
     setLines([]);
   }, []);
 
-  /**
-   * Cantidad total agregada de un producto (sumando todas sus variantes en el carrito).
-   */
   const getProductTotalQty = useCallback(
     (productId) =>
       lines
@@ -117,10 +130,6 @@ export function useCartV2(slug) {
     [lines]
   );
 
-  /**
-   * Reconcilia líneas del carrito contra datos frescos de `GET /api/menu`
-   * antes de abrir WhatsApp. Retorna lista de alertas si algo cambió.
-   */
   const reconcileWithFreshProducts = useCallback((freshProducts = []) => {
     const prodMap = new Map(freshProducts.map((p) => [p.id, p]));
     const changes = [];
@@ -130,11 +139,10 @@ export function useCartV2(slug) {
       prev.forEach((line) => {
         const fresh = prodMap.get(line.productId);
         if (!fresh || !fresh.disponible) {
-          changes.push(`"${line.nombre}" acaba de agotarse y fue retirado del pedido.`);
+          changes.push(`"${line.nombre}" se agotó y fue retirado del pedido.`);
           return;
         }
 
-        // Recalcular precio base y de opciones vigentes
         const freshOptPrices = new Map();
         (fresh.gruposOpciones || []).forEach((g) => {
           (g.opciones || []).forEach((o) => {
@@ -144,7 +152,7 @@ export function useCartV2(slug) {
 
         let nextExtra = 0;
         const updatedOpts = (line.selectedOptions || []).map((opt) => {
-          const key = `${opt.grupo}::${opt.nombre}`;
+          const key = `${opt.grupoOriginal || opt.grupo}::${opt.nombreOriginal || opt.nombre}`;
           const latestPrice = freshOptPrices.has(key)
             ? freshOptPrices.get(key)
             : Number(opt.precio) || 0;
@@ -154,9 +162,7 @@ export function useCartV2(slug) {
 
         const nextUnit = (Number(fresh.precio) || 0) + nextExtra;
         if (nextUnit !== line.unitPrice) {
-          changes.push(
-            `El precio de "${fresh.nombre}" se actualizó recientemente.`
-          );
+          changes.push(`El precio de "${fresh.nombre}" cambió recientemente.`);
         }
 
         next.push({
